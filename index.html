@@ -355,7 +355,7 @@ function buildTxns(rows,hi,map){
 
 /* Your own comment on a UPI payment, e.g. "UPI/RAHUL SHARMA/YESB/lunch" gives "lunch".
    Bank defaults like "UPI", "Payment" or "Pay to ..." and random codes are ignored. */
-const NOTE_SKIP=/^(upi|payment|payment fo|payment fr|payment for|payment from|payment to|pay|paid|pay to.*|paid to.*|sent using.*|sent from.*|sent via.*|na|n a|nil|null|none|no remarks?|ok|test|upiintent|upi intent|navi upi|purchase|collect.*|transfer|fund transfer|money|mandate.*|request.*|neft|imps|rtgs|ach|p2a|p2m|dr|cr)$/;
+const NOTE_SKIP=/^(upi|payment|payment fo|payment fr|payment for|payment from|payment to|pay|paid|pay to.*|paid to.*|pay via.*|paid via.*|sent using.*|sent from.*|sent via.*|na|n a|nil|null|none|no remarks?|ok|test|upiintent|upi intent|navi upi|purchase|collect.*|transfer|fund transfer|money|mandate.*|request.*|neft|imps|rtgs|ach|p2a|p2m|dr|cr)$/;
 function noteFromDesc(desc,key){
   const s=String(desc||'').trim();
   if(!/^UPI\b/i.test(s))return '';
@@ -667,8 +667,14 @@ function insights(st){
     }
   }
   if(yr&&st.act.length>=2){
-    const lb=st.act[st.act.length-1],prev=st.act.slice(0,-1),avg=prev.reduce((s,b)=>s+st.daily[b],0)/prev.length,d=st.daily[lb]-avg;
-    if(avg>0&&Math.abs(d)/avg>=0.1)add(d>0?'bad':'good',`${MONTHS[lb-1]} was ${Math.round(Math.abs(d)/avg*100)}% ${d>0?'above':'below'} your usual month`,`${inr(st.daily[lb])} against an average of ${inr(avg)} for ${M3(prev[0])}–${M3(prev[prev.length-1])}.`,pk('month',lb));
+    const lb=st.act[st.act.length-1],prev=st.act.slice(0,-1),avg=prev.reduce((s,b)=>s+st.daily[b],0)/prev.length;
+    // A month still in progress is compared on where it's heading, not on its half-month total
+    const td=today(),running=st.cur&&lb===+td.slice(5,7),dn=+td.slice(8),dm=dim(td.slice(0,7));
+    const val=running?st.daily[lb]/dn*dm:st.daily[lb],d=val-avg;
+    if(avg>0&&Math.abs(d)/avg>=0.1)add(d>0?'bad':'good',
+      running?`${MONTHS[lb-1]} is heading ${Math.round(Math.abs(d)/avg*100)}% ${d>0?'above':'below'} your usual month`:`${MONTHS[lb-1]} was ${Math.round(Math.abs(d)/avg*100)}% ${d>0?'above':'below'} your usual month`,
+      running?`${inr(st.daily[lb])} in ${dn} days, on pace for about ${inr(val)} against an average of ${inr(avg)} for ${M3(prev[0])}–${M3(prev[prev.length-1])}.`
+        :`${inr(st.daily[lb])} against an average of ${inr(avg)} for ${M3(prev[0])}–${M3(prev[prev.length-1])}.`,pk('month',lb));
     const hi=st.act.reduce((a,b)=>st.daily[b]>st.daily[a]?b:a,st.act[0]);
     const hc=Object.entries(st.bTx[hi].filter(t=>isSpend(t,vm)).reduce((o,t)=>{const c=catOf(t,vm);o[c]=(o[c]||0)+t.a;return o},{})).sort((a,b)=>b[1]-a[1])[0];
     add('info',`Most expensive month: ${MONTHS[hi-1]}`,`${inr(st.daily[hi])}${hc?`, led by ${h(hc[0])} at ${inr(hc[1])}`:''}. You average ${inr(st.perMonth)} a month.`,pk('month',hi));
