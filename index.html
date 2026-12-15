@@ -218,7 +218,7 @@ input.nq{min-height:32px;padding:5px 10px;margin-bottom:10px;font-size:13px;flex
 .tbl small .warn{font-size:11px}
 details>summary{list-style:none}details>summary::-webkit-details-marker{display:none}
 .card h2>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:760px){.nav .f{display:none}.nav .s{display:inline}.tbl .acts{white-space:normal}}.kpis .kp{cursor:pointer;transition:box-shadow .15s}.kpis .kp:hover{box-shadow:inset 0 0 0 1px var(--accent),var(--shadow)}
+@media(max-width:760px){.nav .f{display:none}.nav .s{display:inline}.tbl .acts{white-space:normal}}.kpis .kp{cursor:pointer;transition:box-shadow .15s}.kpis .kp:hover{box-shadow:inset 0 0 0 1px var(--accent),var(--shadow)}.kpis .kp.on{box-shadow:inset 0 0 0 2px var(--accent),var(--shadow)}
 /* Smaller screens */
 @media(max-width:1100px){.dash{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto}
   .d-chart{grid-column:1/3;grid-row:auto}.d-ins{grid-column:1/3;grid-row:auto}.d-brk,.d-notes{grid-row:auto;grid-column:auto}.d-det{grid-column:1/3;grid-row:auto}
@@ -939,7 +939,7 @@ function viewDash(){
     </section>
     <section class="card d-ins">
       <h2>Insights<span class="hint">Click one to see the payments</span></h2>
-      <div class="body" data-keep="ins">${ins.length?`<ul class="il">${ins.map(x=>`<li class="${x.tone}"${x.pick?` data-act="pick" data-t="${x.pick.t}" data-v="${h(x.pick.v)}"`:''}><i>${ICON[x.tone]}</i><div><b>${x.t}</b><p>${x.p}</p></div></li>`).join('')}</ul>`:'<p class="empty">No spending in this period yet.</p>'}</div>
+      <div class="body" data-keep="ins">${ins.length?`<ul class="il">${ins.map(x=>`<li class="${x.tone}"${x.pick?` data-act="ins" data-t="${x.pick.t}" data-v="${h(x.pick.v)}" role="button" tabindex="0" title="Open these payments"`:''}><i>${ICON[x.tone]}</i><div><b>${x.t}</b><p>${x.p}</p></div></li>`).join('')}</ul>`:'<p class="empty">No spending in this period yet.</p>'}</div>
     </section>
     <section class="card d-brk">
       <h2>Breakdown<span class="tabs"><button data-act="brk" data-v="cat" class="${V.brk!=='vend'?'on':''}">Categories</button><button data-act="brk" data-v="vend" class="${V.brk==='vend'?'on':''}">Recipients</button></span></h2>
@@ -1366,6 +1366,10 @@ const ACT={
   pick:el=>{const t=el.dataset.t,v=t==='month'?+el.dataset.v:el.dataset.v;if(t==='date'&&V.period==='month'&&v.slice(0,7)!==V.month)V.month=v.slice(0,7);V.pick=pk(t,v);render()},
   brk:el=>{V.brk=el.dataset.v;render()},
   openPick:()=>openPick(),
+  ins:el=>{const t=el.dataset.t,v=el.dataset.v,from='dash';
+    if(t==='month'){V.period='month';V.month=V.month.slice(0,4)+'-'+C.pad(+v);V.moved=true;return showTx({kind:'spend',from})}
+    if(t==='date')return showTx({date:v,from});if(t==='cat')return showTx({cat:v,from});if(t==='tag')return showTx({tag:v,from});if(t==='small')return showTx({small:true,from});
+    if(t==='vend'){const vm=vmap(),x=periodTx(periodKey()).find(y=>nameOf(y,vm)===v);return showTx(x&&ridOf(x,vm)?{rid:ridOf(x,vm),from}:{q:v,from})}},
   kpi:el=>{const t=el.dataset.t,v=el.dataset.v;
     if(t==='month'){V.period='month';V.month=V.month.slice(0,4)+'-'+C.pad(+v);V.moved=true;return showTx({kind:'spend',from:'dash'})}
     if(t==='date')return showTx({date:v,from:'dash'});
@@ -1492,9 +1496,9 @@ document.addEventListener('change',e=>{const el=e.target.closest('[data-ch]');if
 document.addEventListener('input',e=>{const el=e.target.closest('[data-in]');if(el&&IN[el.dataset.in])IN[el.dataset.in](el,e)});
 document.addEventListener('submit',e=>{const el=e.target.closest('[data-sub]');if(!el)return;e.preventDefault();if(SUB[el.dataset.sub])SUB[el.dataset.sub](el,e)});
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if(!$('#modal').hidden){e.preventDefault();closeModal(null)}else if(!$('#drawer').hidden){e.preventDefault();closeDrawer()}return}
+  if(e.key==='Escape'){e.preventDefault();if(!$('#modal').hidden)closeModal(null);else if(!$('#drawer').hidden)closeDrawer();else if(V.page!=='dash'){if(document.activeElement)document.activeElement.blur();go('dash')}return}
   if(e.key==='Enter'&&e.target.matches&&e.target.matches('tr[data-act="row"]'))openTx(e.target.dataset.id);
-  if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.kp')){e.preventDefault();e.target.click()}
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.kp,.il li[data-act]')){e.preventDefault();e.target.click()}
 });
 $('#modal').addEventListener('mousedown',e=>{if(e.target.id==='modal')closeModal(null)});
 $('#drawer').addEventListener('mousedown',e=>{if(e.target.id==='drawer')closeDrawer()});
