@@ -151,7 +151,7 @@ textarea{resize:vertical}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 /* Small or short screens: fall back to a normal scrolling page */
-@media(max-width:1000px),(max-height:620px){
+@media(max-width:1000px),(max-height:540px){
   body{display:block;height:auto;overflow:visible}html{height:auto}
   main{overflow:visible}
   .ov{display:flex;flex-direction:column}
@@ -406,7 +406,7 @@ return{parseCSV,findHeader,parseAmt,parseDate,extractRecipient,guessCat,buildTxn
 <script>{
 const C=window.Core,$=s=>document.querySelector(s),main=$('#main');
 const h=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const inr=(n,dec)=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:dec?2:0});
+const inr=(n,dec)=>{n=Number(n||0);return (n<0?'−':'')+'₹'+Math.abs(n).toLocaleString('en-IN',{maximumFractionDigits:dec?2:0})};
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const uid8=()=>Math.random().toString(36).slice(2,10);
