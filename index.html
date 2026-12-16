@@ -265,8 +265,8 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
 <div id="drawer" class="scrim" hidden></div>
 <div id="modal" class="scrim" hidden></div>
 <div id="toast" role="status"></div>
-<input type="file" id="fi" accept=".csv,.txt,.xls,.xlsx,.ods" hidden>
-<input type="file" id="fiBackup" accept=".json,application/json" hidden>
+<input type="file" id="fi" hidden>
+<input type="file" id="fiBackup" hidden>
 <script>window.Core=(()=>{
 const MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const pad=n=>String(n).padStart(2,'0');
@@ -1142,13 +1142,13 @@ function viewImp(){
       ${D.need?`<p class="banner" style="margin:0 0 12px">${plural(D.need,'recipient')} still need a category. Sorting the biggest ones makes your breakdown much more accurate.</p>`:''}
       <div class="row"><button class="primary" data-act="go" data-v="dash">See dashboard</button>${D.need?'<button data-act="needRec">Sort recipients</button>':''}<button class="ghost" data-act="impAgain">Import another file</button></div></div>`;
   }else{
-    left=`<div class="card"><div class="drop" id="drop">${ic('imp')}<h3>Drop your bank statement here</h3><p class="muted" style="margin:0 0 14px">CSV or Excel (.xls, .xlsx, .ods) downloaded from your bank or UPI app</p><button class="primary" data-act="pickFile">${ic('file')}Choose a file</button></div>
+    left=`<div class="card"><div class="drop" id="drop">${ic('imp')}<h3>Import your bank statement</h3><p class="muted" style="margin:0 0 14px">PDF, Excel or CSV from your bank or UPI app. On a computer you can also drag the file here.</p><button class="primary" data-act="pickFile">${ic('file')}Choose a file</button></div>
       <details style="margin-top:14px"><summary class="link" style="cursor:pointer">Or paste the statement text</summary><textarea id="pasteTa" rows="6" placeholder="Paste the rows here, including the heading row" style="margin:10px 0"></textarea><button data-act="readPaste">Read pasted text</button></details></div>`;
   }
   return `<div class="grid2"><div class="stack">${left}
     <div class="card"><h2>Tips</h2><ul class="muted" style="margin:0;padding-left:18px;display:grid;gap:6px">
       <li>Works with HDFC, SBI, ICICI, Axis, Kotak and most banks: any file with a date, a description and debit/credit or amount columns.</li>
-      <li>PDF statements can’t be read. Download the Excel or CSV version from net banking instead.</li>
+      <li>PDF statements work if they’re downloaded from net banking. Scanned or password-protected PDFs can’t be read; use the Excel or CSV version for those.</li>
       <li>Overlapping statements are safe. Payments already in Tally are skipped.</li>
       <li>Some banks limit a download to a few months. Import each file and they join up.</li></ul></div></div>
     <div class="card"><h2>Import history<span class="hint">${manual?plural(manual,'transaction')+' added by hand':''}</span></h2>
@@ -1310,12 +1310,143 @@ function delTxns(ids){
   return n;
 }
 
+/* ---------- PDF statements ---------- */
+function bstr(u8){let r='';for(let i=0;i<u8.length;i+=32768)r+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return r}
+async function inflate(d){
+  // PDF streams are zlib data; keep whatever decodes even if the stream has trailing bytes
+  const ds=new DecompressionStream('deflate'),w=ds.writable.getWriter();w.write(d).catch(()=>{});w.close().catch(()=>{});
+  const r=ds.readable.getReader(),parts=[];let n=0;
+  try{for(;;){const{value,done}=await r.read();if(done)break;parts.push(value);n+=value.length}}catch(e){if(!parts.length)throw e}
+  const out=new Uint8Array(n);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out;
+}
+/* Minimal PDF text reader for simple bank statements: returns lines of positioned text items per page.
+   inflate(bytes)->Promise<Uint8Array>. No dependencies. */
+async function pdfLines(bytes,inflate){
+  const s=bstr(bytes);
+  const objs={};const re=/(\d+)\s+0\s+obj\b/g;let m;
+  while((m=re.exec(s))){const st=m.index+m[0].length,end=s.indexOf('endobj',st);if(end<0)break;
+    const body=s.slice(st,end);const si=body.search(/stream\r?\n/);let dict=body,data=null;
+    if(si>=0){dict=body.slice(0,si);const ds=st+si+body.slice(si).match(/stream\r?\n/)[0].length;let de=s.lastIndexOf('endstream',end);let e=de;while(e>ds&&(s[e-1]==='\n'||s[e-1]==='\r'))e--;data=bytes.subarray(ds,e)}
+    objs[m[1]]={dict,data};re.lastIndex=end}
+  if(/\/Encrypt\b/.test(s))throw new Error('This PDF is password-protected. Download it without a password, or use the Excel/CSV version.');
+  const ref=t=>{const r=/(\d+)\s+0\s+R/.exec(t||'');return r?r[1]:null};
+  const refs=t=>[...(t||'').matchAll(/(\d+)\s+0\s+R/g)].map(x=>x[1]);
+  // page order through the page tree, falling back to object order
+  let pages=[];
+  const root=Object.keys(objs).find(k=>/\/Type\s*\/Catalog/.test(objs[k].dict));
+  const walk=(k,d=0)=>{const o=objs[k];if(!o||d>20)return;if(/\/Type\s*\/Pages\b/.test(o.dict)){const kids=/\/Kids\s*\[([^\]]*)\]/.exec(o.dict);if(kids)for(const c of refs(kids[1]))walk(c,d+1)}else if(/\/Type\s*\/Page\b/.test(o.dict))pages.push(k)};
+  if(root){const p=ref((/\/Pages\s+(\d+\s+0\s+R)/.exec(objs[root].dict)||[])[1]);if(p)walk(p)}
+  if(!pages.length)pages=Object.keys(objs).filter(k=>/\/Type\s*\/Page\b/.test(objs[k].dict)).sort((a,b)=>a-b);
+  const dec=async o=>{if(!o||!o.data)return '';let d=o.data;if(/\/FlateDecode/.test(o.dict))d=await inflate(d);else if(/\/Filter/.test(o.dict))return '';return bstr(d)};
+  const out=[];
+  for(const pg of pages){
+    const c=/\/Contents\s*(\[[^\]]*\]|\d+\s+0\s+R)/.exec(objs[pg].dict);if(!c)continue;
+    let text='';for(const k of refs(c[1]))text+=await dec(objs[k])+'\n';
+    out.push(runContent(text));
+  }
+  return out;
+}
+const WIN={128:'€',130:'‚',133:'…',145:'‘',146:'’',147:'“',148:'”',150:'–',151:'—',153:'™'};
+function pdfStr(raw){let r='';for(let i=0;i<raw.length;i++){const c=raw.charCodeAt(i);r+=WIN[c]||(c<32&&c!==9?' ':String.fromCharCode(c))}return r}
+function runContent(t){
+  const items=[];let i=0;const st=[];let ctm=[1,0,0,1,0,0];const cs=[];
+  let tm=[1,0,0,1,0,0],tlm=[1,0,0,1,0,0],fs=10,lead=0;
+  const mul=(a,b)=>[a[0]*b[0]+a[1]*b[2],a[0]*b[1]+a[1]*b[3],a[2]*b[0]+a[3]*b[2],a[2]*b[1]+a[3]*b[3],a[4]*b[0]+a[5]*b[2]+b[4],a[4]*b[1]+a[5]*b[3]+b[5]];
+  const move=(tx,ty)=>{tlm=mul([1,0,0,1,tx,ty],tlm);tm=tlm.slice()};
+  const emit=str=>{if(!str)return;const p=mul(tm,ctm);items.push({x:p[4],y:p[5],s:str,fs:fs*Math.abs(p[3]||1)});tm=mul([1,0,0,1,str.length*fs*0.5,0],tm)};
+  const n=t.length;
+  while(i<n){
+    const c=t[i];
+    if(c===' '||c==='\n'||c==='\r'||c==='\t'||c==='\f'){i++;continue}
+    if(c==='%'){while(i<n&&t[i]!=='\n'&&t[i]!=='\r')i++;continue}
+    if(c==='('){let d=1,r='';i++;while(i<n&&d>0){const ch=t[i];
+        if(ch==='\\'){const nx=t[i+1];const E={n:'\n',r:'\r',t:'\t',b:'\b',f:'\f','(':'(',')':')','\\':'\\'};
+          if(E[nx]!=null){r+=E[nx];i+=2}else if(/[0-7]/.test(nx)){let o='';i++;while(o.length<3&&/[0-7]/.test(t[i]))o+=t[i++];r+=String.fromCharCode(parseInt(o,8))}else if(nx==='\n'||nx==='\r'){i+=2}else{r+=nx;i+=2}continue}
+        if(ch==='(')d++;else if(ch===')'){d--;if(!d){i++;break}}r+=ch;i++}
+      st.push({str:r});continue}
+    if(c==='<'&&t[i+1]!=='<'){const e=t.indexOf('>',i);const hx=t.slice(i+1,e).replace(/\s/g,'');let r='';for(let k=0;k<hx.length;k+=2)r+=String.fromCharCode(parseInt((hx.slice(k,k+2)+'0').slice(0,2),16));st.push({str:r});i=e+1;continue}
+    if(c==='['){st.push('[');i++;continue}
+    if(c===']'){const a=[];while(st.length&&st[st.length-1]!=='[')a.unshift(st.pop());st.pop();st.push({arr:a});i++;continue}
+    if(c==='<'&&t[i+1]==='<'){let d=0;while(i<n){if(t[i]==='<'&&t[i+1]==='<'){d++;i+=2}else if(t[i]==='>'&&t[i+1]==='>'){d--;i+=2;if(!d)break}else i++}continue}
+    if(c==='/'){let j=i+1;while(j<n&&!/[\s\/\[\]()<>{}%]/.test(t[j]))j++;st.push({name:t.slice(i+1,j)});i=j;continue}
+    let j=i;while(j<n&&!/[\s\/\[\]()<>{}%]/.test(t[j]))j++;if(j===i){i++;continue}
+    const w=t.slice(i,j);i=j;
+    if(/^[+-]?(\d+\.?\d*|\.\d+)$/.test(w)){st.push(+w);continue}
+    const num=k=>{const v=st[st.length-k];return typeof v==='number'?v:0};
+    switch(w){
+      case 'q':cs.push(ctm.slice());break;
+      case 'Q':ctm=cs.pop()||[1,0,0,1,0,0];break;
+      case 'cm':ctm=mul([num(6),num(5),num(4),num(3),num(2),num(1)],ctm);break;
+      case 'BT':tm=[1,0,0,1,0,0];tlm=tm.slice();break;
+      case 'Tf':fs=num(1);break;
+      case 'TL':lead=num(1);break;
+      case 'Td':move(num(2),num(1));break;
+      case 'TD':lead=-num(1);move(num(2),num(1));break;
+      case 'Tm':tlm=[num(6),num(5),num(4),num(3),num(2),num(1)];tm=tlm.slice();break;
+      case 'T*':move(0,-lead);break;
+      case 'Tj':{const v=st[st.length-1];if(v&&v.str!=null)emit(pdfStr(v.str));break}
+      case "'":{move(0,-lead);const v=st[st.length-1];if(v&&v.str!=null)emit(pdfStr(v.str));break}
+      case 'TJ':{const v=st[st.length-1];if(v&&v.arr){let r='';for(const x of v.arr){if(x&&x.str!=null)r+=pdfStr(x.str);else if(typeof x==='number'&&x<-180)r+=' '}emit(r)}break}
+    }
+    st.length=0;
+  }
+  return items;
+}
+/* Turn positioned text into table rows: finds the heading row (date, description, debit/credit or amount),
+   assigns each piece of text to the nearest column, and joins wrapped description lines onto their row. */
+function pdfTable(pages,classify,parseDate){
+  const W=it=>it.s.length*it.fs*0.5;
+  const linesOf=items=>{const L=[];for(const it of items.filter(i=>i.s.trim()).sort((a,b)=>b.y-a.y||a.x-b.x)){const l=L.find(l=>Math.abs(l.y-it.y)<2.5);if(l)l.items.push(it);else L.push({y:it.y,items:[it]})}
+    for(const l of L)l.items.sort((a,b)=>a.x-b.x);return L.sort((a,b)=>b.y-a.y)};
+  let cols=null,hdrSig='';const rows=[];
+  const isHeaderBand=band=>{const ks=new Set(band.flatMap(l=>l.items.map(i=>classify(i.s.trim()))).filter(Boolean));return ks.has('desc')&&(ks.has('date')||ks.has('vdate'))&&(ks.has('debit')||ks.has('credit')||ks.has('amount'))};
+  for(const items of pages){
+    const L=linesOf(items);let start=0,cur=null,gap=0,lastY=null,dateCol=-1,descCol=-1;
+    // heading on this page (it repeats on every page of most statements)
+    let hi=-1,hEnd=-1;
+    for(let i=0;i<L.length;i++){const band=L.filter(l=>l.y<=L[i].y&&l.y>L[i].y-16);if(isHeaderBand(band)){hi=i;hEnd=i+band.length;break}}
+    if(hi>=0){
+      const band=L.slice(hi,hEnd);
+      if(!cols){
+        const pieces=band.flatMap(l=>l.items).sort((a,b)=>a.x-b.x);
+        cols=[];for(const p of pieces){const c=p.x+W(p)/2;const near=cols.find(k=>Math.abs(k.c-c)<Math.max(14,W(p)/2+4)||(p.x>=k.x0-2&&p.x<=k.x1+2));
+          if(near&&(classify(p.s.trim())==null||classify(near.label)==null)){near.label+=' '+p.s.trim();near.x0=Math.min(near.x0,p.x);near.x1=Math.max(near.x1,p.x+W(p));near.c=(near.x0+near.x1)/2}
+          else cols.push({label:p.s.trim(),x0:p.x,x1:p.x+W(p),c})}
+        cols.sort((a,b)=>a.c-b.c);rows.push(cols.map(k=>k.label.replace(/\s+/g,' ').trim()));
+      }
+      start=hEnd;
+    }else if(!cols)continue;
+    dateCol=cols.findIndex(k=>classify(k.label)==='date');if(dateCol<0)dateCol=cols.findIndex(k=>classify(k.label)==='vdate');
+    descCol=cols.findIndex(k=>classify(k.label)==='desc');
+    const colOf=it=>{const c=it.x+W(it)/2;let b=0;for(let k=1;k<cols.length;k++)if(Math.abs(cols[k].c-c)<Math.abs(cols[b].c-c))b=k;
+      // left-aligned text that starts inside a column's heading span belongs to it
+      for(let k=0;k<cols.length;k++)if(it.x>=cols[k].x0-3&&it.x<cols[k].x0+6)return k;return b};
+    for(let i=start;i<L.length;i++){
+      const l=L[i],cells=Array(cols.length).fill('');
+      for(const it of l.items){const k=colOf(it);cells[k]=(cells[k]?cells[k]+' ':'')+it.s.trim()}
+      const dated=dateCol>=0&&parseDate(cells[dateCol]);
+      if(dated){cur=cells;rows.push(cur);gap=0;lastY=l.y;continue}
+      // a wrapped description line: only text in the description column, close under the row above
+      const onlyDesc=cells.every((v,k)=>!v||k===descCol);
+      if(cur&&onlyDesc&&lastY!=null&&lastY-l.y<16){const prev=cur[descCol],add=cells[descCol];cur[descCol]=prev+(/[\/\-]$/.test(prev)||/^[\/\-]/.test(add)?'':' ')+add;lastY=l.y;continue}
+      cur=null;lastY=null;
+    }
+  }
+  return rows;
+}
+
 /* ---------- files ---------- */
 let XLSX_P=null;
 function loadXLSX(){return XLSX_P??=new Promise((res,rej)=>{const s=document.createElement('script');s.src='xlsx.full.min.js';s.onload=()=>res(window.XLSX);s.onerror=()=>{XLSX_P=null;rej()};document.head.appendChild(s)})}
 async function fileRows(file){
   const name=file.name.toLowerCase();
-  if(/\.pdf$/.test(name))throw new Error('PDF statements can’t be read. Download the Excel or CSV version from your bank.');
+  if(/\.pdf$/.test(name)||file.type==='application/pdf'){
+    if(typeof DecompressionStream==='undefined')throw new Error('This browser can’t read PDFs. Update it, or use the Excel or CSV version of your statement.');
+    toast('Reading PDF…');
+    const rows=pdfTable(await pdfLines(new Uint8Array(await file.arrayBuffer()),inflate),C.classify,s=>C.parseDate(s));
+    if(rows.length<2)throw new Error('Couldn’t find a transaction table in this PDF. If it’s a scanned copy, download the Excel or CSV version instead.');
+    return rows;
+  }
   if(/\.(xlsx?|xlsm|ods)$/.test(name)){
     toast('Reading spreadsheet…');
     const X=await loadXLSX().catch(()=>{throw new Error('Could not load the spreadsheet reader. Save the file as CSV and try again.')});
