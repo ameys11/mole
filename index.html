@@ -101,8 +101,8 @@ em.up{color:var(--bad);font-style:normal;font-weight:600}em.dn{color:var(--good)
 .bars .on .col{background:var(--accent-2)}.bars .on .col i{background:var(--accent)}.bars .on.over .col i{background:var(--bad)}
 .bars .clip .col i{border-top:3px dashed #fff}
 .bars .clip em{position:absolute;top:2px;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;font-weight:600;color:var(--ink2);background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 3px;white-space:nowrap;z-index:2}
-.bud{position:absolute;left:0;right:0;border-top:1.5px dashed var(--bad);pointer-events:none;z-index:1}
-.bud span{position:absolute;right:0;top:-18px;font-size:11px;color:var(--bad);background:var(--card);padding:0 4px}
+.bud:not(.lc-lab){position:absolute;left:0;right:0;border-top:1.5px dashed var(--bad);pointer-events:none;z-index:1}
+.bud:not(.lc-lab) span{position:absolute;right:0;top:-18px;font-size:11px;color:var(--bad);background:var(--card);padding:0 4px}
 .il{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .il li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;padding:10px;border-radius:10px;background:var(--wk)}
 .il li[data-act]{cursor:pointer}.il li[data-act]:hover{box-shadow:inset 0 0 0 1px var(--accent)}
@@ -254,6 +254,7 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
   .top>.primary .lbl-t{display:none}.top>.primary svg.i{width:26px;height:26px}
   main{padding-bottom:150px}
   html,body,.mainwrap{overflow-x:clip}
+  html,body{height:auto}body{overflow:visible}
   #toast{bottom:calc(78px + env(safe-area-inset-bottom))}
   .banner{flex-wrap:wrap}.banner button{margin-left:0}
   .kpis small{white-space:normal}.kpis>div:last-child:nth-child(odd){grid-column:1/-1}
@@ -261,7 +262,7 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
   .clip>.br:nth-child(n+7),.clip>.ng:nth-child(n+4),.clip .dl>li:nth-child(n+9),.clip .il>li:nth-child(n+5){display:none}
   .more{margin:10px auto 0;align-self:center}
   .tfil{display:none}.tfil.open{display:contents}
-  .tbl thead,.tbl td.dcol,.tbl td.cs,.tbl .desc{display:none}
+  .txt thead,.tbl td.dcol,.tbl td.cs,.tbl .desc{display:none}
   .tbl tr.dgrp{display:table-row}.tbl tr.dgrp td{background:var(--wk);font-size:12px;font-weight:600;color:var(--ink2);padding:6px 10px}
   .nav{position:relative}.nav button{position:relative;z-index:1;font-size:11px}.nav button.on{background:none}
   .nav-ind{display:block;position:absolute;top:0;bottom:0;left:0;border-radius:12px;background:var(--accent-2);pointer-events:none}
@@ -301,6 +302,26 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
 .pill.good{background:var(--good-bg);color:var(--good)}.pill.bad{background:var(--bad-bg);color:var(--bad)}
 @media(max-width:1100px){.lc{flex:none;height:190px}}
 @media(max-width:760px){.lc{height:170px;margin-left:34px}.lc-y{left:-34px;width:30px}.d-chart h2{flex-wrap:wrap}.d-chart h2 .hint{width:100%}}
+
+/* Phone fixes from QA: long text wraps, card-style rows for Budgets/People/Notes, readable headings, bigger tap targets */
+.tbl td b,.tbl .tag{overflow-wrap:anywhere}.tbl .tag{max-width:calc(100% - 6px)}
+@media(max-width:760px){
+  h2{flex-wrap:wrap;row-gap:2px}h2>span.hint,.card h2>span.hint:first-child{white-space:normal;overflow:visible}
+  .ctbl thead{display:none}
+  .ctbl tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 14px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line)}
+  .ctbl td{border:0;padding:0}.ctbl td:empty{display:none}
+  .ctbl tr>td[colspan]{grid-column:1/-1;padding:6px 10px}
+  .ctbl td[data-l]::before{content:attr(data-l);display:block;font-size:10.5px;font-weight:400;color:var(--mute)}
+  .ctbl td.wide,.ctbl td.acts{grid-column:1/-1}.ctbl td.wide select{max-width:none;width:100%}
+  .ctbl td.acts{display:flex;flex-wrap:wrap;gap:6px}
+  .ctbl td.bin .num{width:100%;max-width:none}.ctbl td.bused{grid-column:2/-1}.ctbl td.bused .prog{min-width:90px}
+  .seg button,button.sm,input,select{min-height:40px}
+  .chip{min-height:34px}.more{min-height:40px;padding:0 14px}.top>button:not(.primary),.period button{min-width:40px;min-height:40px}
+}
+@media(max-width:360px){
+  .kpis strong{font-size:19px}.nav button{font-size:9.5px;letter-spacing:-.2px;padding:6px 1px}.seg button{padding:4px 9px}
+  .period{gap:4px}.top{padding:8px}
+}
 </style></head><body>
 <div class="app">
   <aside class="side">
@@ -655,6 +676,8 @@ function catOf(t,vm){
   if(g&&t.dir==='out'&&CATK[g]==='income')g='';
   return g||(t.dir==='in'?'Other income':'Uncategorised');
 }
+// Give a recipient a category, and pin it on any of their payments whose note would otherwise pick a different one
+function setRecCat(v,cat){v.cat=cat;const vm=vmap();for(const y of allTxns())if(y.vid===v.id){y.cat='';if(cat&&catOf(y,vm)!==cat)y.cat=cat}}
 function nameOf(t,vm){const v=t.vid&&vm[t.vid];return v?v.name:C.title(t.key||t.desc||'Unknown')}
 const ridOf=(t,vm)=>t.vid&&vm[t.vid]?'v:'+t.vid:(t.key&&t.key!=='UNKNOWN'?'k:'+t.key:'');
 function ridName(rid){if(!rid)return '';if(rid.startsWith('v:')){const v=vmap()[rid.slice(2)];return v?v.name:'Recipient'}return C.title(rid.slice(2))}
@@ -921,7 +944,7 @@ function stats(){
   const normal=days.filter(d=>!spikes.has(d)).map(d=>dayMap[d]||0);
   const baseAvg=normal.length?normal.reduce((s,x)=>s+x,0)/normal.length:avgDay;
   const noSpend=dv.filter(x=>!x).length;
-  let maxDay='';for(const d of days)if(!maxDay||(dayMap[d]||0)>(dayMap[maxDay]||0))maxDay=d;
+  let maxDay='';for(const d of days)if((dayMap[d]||0)>(maxDay?dayMap[maxDay]:0))maxDay=d;
   const dowSum=Array(7).fill(0),dowCnt=Array(7).fill(0);
   for(const d of days){if(spikes.has(d))continue;const w=new Date(d+'T00:00').getDay();dowSum[w]+=dayMap[d]||0;dowCnt[w]++}
   const dowAvg=dowSum.map((s,i)=>dowCnt[i]?s/dowCnt[i]:0);
@@ -966,7 +989,7 @@ function insights(st){
     if(!yr){
       const left=st.budget-st.spend;
       if(st.cur){
-        const remain=st.nB-st.last;
+        const remain=st.nB-st.last+1;
         if(st.pace>st.budget*1.02)add('bad',`Heading ${inr(st.pace-st.budget)} over budget`,
           left>0&&remain>0?`At your usual pace the month ends near ${inr(st.pace)} against ${inr(st.budget)}. Keep the next ${remain} days under ${inr(left/remain)} a day.`:`${inr(st.spend)} already spent of ${inr(st.budget)}.`);
         else add('good','On track for your budget',`Heading for about ${inr(st.pace)} of ${inr(st.budget)}.${remain>0?` You can spend up to ${inr(left/remain)} a day.`:''}`);
@@ -1000,8 +1023,8 @@ function insights(st){
     const val=running?st.daily[lb]/dn*dm:st.daily[lb],d=val-avg;
     if(avg>0&&Math.abs(d)/avg>=0.1)add(d>0?'bad':'good',
       `${MONTHS[lb-1]} ${running?'is heading':'was'} ${Math.round(Math.abs(d)/avg*100)}% ${d>0?'above':'below'} your usual month`,
-      running?`${inr(st.daily[lb])} in ${dn} days, on pace for about ${inr(val)} against an average of ${inr(avg)} for ${M3(prev[0])}–${M3(prev[prev.length-1])}.`
-        :`${inr(st.daily[lb])} against an average of ${inr(avg)} for ${M3(prev[0])}–${M3(prev[prev.length-1])}.`,pk('month',lb));
+      running?`${inr(st.daily[lb])} in ${dn} days, on pace for about ${inr(val)} against an average of ${inr(avg)} for ${prev.length>1?M3(prev[0])+'–'+M3(prev[prev.length-1]):M3(prev[0])}.`
+        :`${inr(st.daily[lb])} against an average of ${inr(avg)} for ${prev.length>1?M3(prev[0])+'–'+M3(prev[prev.length-1]):M3(prev[0])}.`,pk('month',lb));
     const hi=st.act.reduce((a,b)=>st.daily[b]>st.daily[a]?b:a,st.act[0]);
     const hc=Object.entries(st.bTx[hi].filter(t=>isSpend(t,vm)).reduce((o,t)=>{const c=catOf(t,vm);o[c]=(o[c]||0)+t.a;return o},{})).sort((a,b)=>b[1]-a[1])[0];
     add('info',`Most expensive month: ${MONTHS[hi-1]}`,`${inr(st.daily[hi])}${hc?`, led by ${h(hc[0])} at ${inr(hc[1])}`:''}. You average ${inr(st.perMonth)} a month.`,pk('month',hi));
@@ -1014,7 +1037,7 @@ function insights(st){
   const tg=Object.values(st.tags).sort((a,b)=>b.c-a.c||b.s-a.s);
   if(tg.length){
     add('info',`You noted ${tg.slice(0,3).map(x=>'“'+h(x.n)+'”').join(', ')} most often`,
-      tg.slice(0,3).map(x=>`${h(x.n)} ${x.c}× for ${inr(x.s)}`).join(' · ')+`. ${st.tagged} of ${st.count} payments have a note.`,pk('tag',tg[0].n));
+      tg.slice(0,3).map(x=>`${h(x.n)} ${x.c}× for ${inr(x.s)}`).join(' · ')+`. ${st.tagged} of ${plural(st.count,'payment')} ${st.count===1?'has':'have'} a note.`,pk('tag',tg[0].n));
     const byCat={};for(const x of tg)(byCat[x.cat]??=[]).push(x);
     const fc=Object.entries(byCat).filter(([c])=>c!=='Uncategorised').map(([c,xs])=>[c,xs,xs.reduce((s,x)=>s+x.s,0)]).sort((a,b)=>b[2]-a[2])[0];
     if(fc&&fc[1].length>=2){const n=fc[1].reduce((s,x)=>s+x.c,0);
@@ -1037,7 +1060,7 @@ function insights(st){
     add('info',`${inr(tot)} a month goes to regular payments`,rec.slice(0,4).map(r=>`${h(r.n)} ${inr(r.a)}`).join(', ')+(rec.length>4?` and ${rec.length-4} more`:'')+'.',pk('vend',rec[0].n))}
   const tv=Object.values(st.vend).sort((a,b)=>b.c-a.c)[0];
   if(tv&&tv.c>=5)add('info',`You paid ${h(tv.n)} most often`,`${tv.c} payments, ${inr(tv.s)} in total, ${inr(tv.s/tv.c)} each.`,pk('vend',tv.n));
-  if(!yr&&st.noSpend&&st.days.length)add('good',plural(st.noSpend,'no-spend day'),`Out of ${st.days.length} so far.`);
+  if(!yr&&st.noSpend&&st.days.length)add('good',plural(st.noSpend,'no-spend day'),st.cur?`Out of ${st.days.length} so far.`:`Out of ${st.days.length} days.`);
   const rank={bad:0,good:1,info:2};
   return L.map((x,i)=>({...x,i})).sort((a,b)=>rank[a.tone]-rank[b.tone]||a.i-b.i);
 }
@@ -1056,7 +1079,7 @@ function pickTx(st){
   }
   return{title:'',list:[]};
 }
-function validPick(st){const p=V.pick;if(!p)return false;if(p.t==='date')return p.v.startsWith(st.key);if(p.t==='month')return st.yr;return true}
+function validPick(st){const p=V.pick;if(!p)return false;if(p.t==='date')return p.v.startsWith(st.key);if(p.t==='month')return st.yr;if(p.t==='tag')return !!st.tags[p.v];if(p.t==='cat')return !!st.cats[p.v];if(p.t==='vend')return !!st.vend[p.v];return true}
 const isOn=(t,v)=>V.pick&&V.pick.t===t&&V.pick.v===v;
 
 /* ---------- pages ---------- */
@@ -1072,7 +1095,8 @@ function viewWelcome(){
    period) a projection to the end. Tapping a day/month column opens its payments, like the old bars did. */
 const kfmt=v=>v>=1e5?'₹'+(v/1e5).toFixed(v>=1e6?0:1).replace(/\.0$/,'')+'L':v>=1e3?'₹'+Math.round(v/1e3)+'k':inr(v);
 function lineChart(st){
-  const yr=st.yr,n=st.nB,vm=st.vm,end=Math.min(st.last||0,n);
+  const yr=st.yr,n=st.nB,vm=st.vm;let end=Math.min(st.last||0,n);
+  for(let b=n;b>end;b--)if(st.daily[b]>0){end=b;break}
   const cum=[0];for(let b=1;b<=n;b++)cum[b]=cum[b-1]+st.daily[b];
   const prevKey=yr?String(+st.key-1):shiftM(st.key,-1),pd=Array(n+1).fill(0);
   for(const t of periodTx(prevKey))if(isSpend(t,vm)){const b=yr?+t.d.slice(5,7):+t.d.slice(8);if(b>=1&&b<=n)pd[b]+=t.a}
@@ -1090,7 +1114,10 @@ function lineChart(st){
   let pill='';
   if(end){
     const so=st.cur?' so far':'';
-    if(bud){const d=cum[end]-bud*(end-s0)/(n-s0);pill=Math.abs(d)<1?'<span class="pill good">On budget pace</span>':`<span class="pill ${d>0?'bad':'good'}">${inr(Math.abs(d))} ${d>0?'over':'under'} budget pace</span>`}
+    if(bud&&!yr){const pace=Math.max(st.pace||0,cum[end]);
+      pill=st.cur?(pace>bud*1.02?`<span class="pill bad">Heading ${inr(pace-bud)} over budget</span>`:'<span class="pill good">On track for budget</span>')
+        :`<span class="pill ${cum[n]>bud?'bad':'good'}">${inr(Math.abs(cum[n]-bud))} ${cum[n]>bud?'over':'under'} budget</span>`}
+    else if(bud){const d=cum[end]-bud*(end-s0)/(n-s0);pill=Math.abs(d)<1?'<span class="pill good">On budget pace</span>':`<span class="pill ${d>0?'bad':'good'}">${inr(Math.abs(d))} ${d>0?'over':'under'} budget pace</span>`}
     else if(hasPrev){const d=cum[end]-pc[end];pill=`<span class="pill ${d>0?'bad':'good'}">${inr(Math.abs(d))} ${d>0?'more':'less'} than ${prevName.toLowerCase()}${so}</span>`}
   }
   const ticks=yr?Array.from({length:12},(_,i)=>i+1):[1,5,10,15,20,25,n].filter((b,i,a)=>a.indexOf(b)===i&&!(b<n&&n-b<3));
@@ -1111,14 +1138,14 @@ function lineChart(st){
       ${proj?lab(n,proj,'→ '+kfmt(proj),'proj'):''}
       ${end?`<i class="lc-dot" style="left:${X(end)}%;top:${Y(cum[end])}%"></i>${lab(end,cum[end],inr(cum[end]),'now')}`:''}
       ${sel&&sel!==end&&sel<=end?`<i class="lc-dot sel" style="left:${X(sel)}%;top:${Y(cum[sel])}%"></i>`:''}
-      <div class="lc-hit" style="grid-template-columns:repeat(${n},1fr)">${Array.from({length:n},(_,i)=>{const b=i+1,ymd=yr?'':st.key+'-'+C.pad(b);return `<div class="c${b===sel?' on':''}${b>end?' fut':''}" data-act="bar" data-b="${b}" title="${yr?MONTHS[b-1]:dayLabel(ymd)}: ${inr(st.daily[b])} spent, ${inr(cum[Math.min(b,end)]||0)} total"></div>`}).join('')}</div>
+      <div class="lc-hit" style="grid-template-columns:repeat(${n},1fr)">${Array.from({length:n},(_,i)=>{const b=i+1,ymd=yr?'':st.key+'-'+C.pad(b);return `<div class="c${b===sel?' on':''}${b>end?' fut':''}"${b>end?'':` data-act="bar" data-b="${b}"`} title="${yr?MONTHS[b-1]:dayLabel(ymd)}: ${inr(st.daily[b])} spent, ${inr(cum[Math.min(b,end)]||0)} total"></div>`}).join('')}</div>
       ${ticks.map(b=>`<span class="lc-x" style="left:${X(b)}%">${yr?M3(b):b}</span>`).join('')}
     </div>`;
 }
 function viewDash(){
   if(!hasData()&&!isSample())return viewWelcome();
   const st=stats(),vm=st.vm,yr=st.yr,n=st.nB;
-  if(!validPick(st)){const sd=Object.keys(st.dayMap).sort().pop();V.pick=yr?pk('month',st.last||1):pk('date',sd||st.key+'-'+C.pad(Math.max(1,Math.min(n,st.last||1))))}
+  if(!validPick(st)){const sd=Object.keys(st.dayMap).filter(d=>d<=today()).sort().pop();V.pick=yr?pk('month',st.last||1):pk('date',sd||st.key+'-'+C.pad(Math.max(1,Math.min(n,st.last||1))))}
   // If one bar towers over the rest (rent day), cap the scale so ordinary days stay readable
   const vals=st.daily.slice(1).filter(x=>x>0).sort((a,b)=>b-a);
   const dB=st.budget?(yr?st.budget:st.budget/n):0;
@@ -1154,7 +1181,7 @@ function viewDash(){
   for(const g of Object.values(groups)){g.s=g.xs.reduce((s,x)=>s+x.s,0);g.n=g.xs.reduce((s,x)=>s+x.c,0);g.xs.sort((a,b)=>b.c-a.c||b.s-a.s)}
   const gl=Object.values(groups).sort((a,b)=>b.n-a.n||b.s-a.s);
   const det=pickTx(st),dl=det.list.slice().sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.a-a.a);
-  const dOut=dl.filter(t=>t.dir==='out'),dSum=dOut.reduce((s,t)=>s+t.a,0);
+  const dOut=dl.filter(t=>t.dir==='out'),dSum=dOut.filter(t=>isSpend(t,vm)).reduce((s,t)=>s+t.a,0);
   let dNote='';
   if(V.pick.t==='date'){const w=new Date(V.pick.v+'T00:00').getDay(),ds=st.dayMap[V.pick.v]||0,u=st.dowAvg[w];
     dNote=ds&&u?`${ds>u*1.1?'<em class=up>Above</em>':ds<u*0.9?'<em class=dn>Below</em>':'About'} your usual ${DOW[w]} (${inr(u)})`:''}
@@ -1228,7 +1255,7 @@ function viewTx(){
   return `${F.from==='dash'?'<div style="margin-bottom:10px"><button class="ghost sm" data-act="go" data-v="dash">‹ Back to dashboard</button></div>':''}<div class="card">
     <div class="toolbar">
       <input type="search" id="txq" data-in="txq" placeholder="Search recipient, note, category or amount" value="${h(F.q)}" autocomplete="off">
-      <button class="only-sm" data-act="txFilters">${ic('filter')}Filters${(F.dir!=='all')+!!F.cat+(F.sort!=='new')?` (${(F.dir!=='all')+!!F.cat+(F.sort!=='new')})`:''}</button>
+      <button class="only-sm" data-act="txFilters">${ic('filter')}Filters${(F.dir!=='all')+!!F.cat?` (${(F.dir!=='all')+!!F.cat})`:''}</button>
       <div class="tfil${F.showF?' open':''}"><select data-ch="txDir" aria-label="Money in or out"><option value="all">Money in and out</option><option value="out"${selA(F.dir,'out')}>Money out</option><option value="in"${selA(F.dir,'in')}>Money in</option></select>
       <select data-ch="txCat" aria-label="Category">${catOptions(F.cat,'All categories')}</select>
       <select data-ch="txSort" aria-label="Sort"><option value="new">Newest first</option><option value="old"${selA(F.sort,'old')}>Oldest first</option><option value="big"${selA(F.sort,'big')}>Largest first</option><option value="small"${selA(F.sort,'small')}>Smallest first</option></select></div>
@@ -1237,11 +1264,11 @@ function viewTx(){
     ${chips.length?`<div class="filters"><span class="muted">Showing</span>${chips.map(([k,l])=>`<button class="chip" data-act="unfilter" data-v="${k}" title="Remove this filter">${h(l)} ${ic('x')}</button>`).join('')}<button class="link" data-act="clearFilters">Clear all</button></div>`:''}
     <div class="summary">${F.kind==='kept'&&!F.allTime?(()=>{const st=stats();return `<span>${inr(st.income)} in − ${inr(st.spend)} spent = <b>${inr(st.income-st.spend)}</b> kept${st.saved?`, ${inr(st.saved)} of it invested`:''}</span>`})():''}<span><b>${plural(rows.length,'transaction')}</b> in ${h(where)}</span><span>Out <b>${inr(so)}</b></span><span>In <b class="ok">${inr(si)}</b></span></div>
     ${F.sel.size?`<div class="bulk"><b>${F.sel.size} selected</b><select data-ch="bulkCat" aria-label="Set category for selected"><option value="">Set category…</option><option value="__auto">Automatic</option>${allCats().map(c=>`<option>${h(c.n)}</option>`).join('')}</select><button class="danger sm" data-act="bulkDel">${ic('trash')}Delete</button><button class="ghost sm" data-act="selNone">Clear selection</button></div>`:''}
-    ${rows.length?`<table class="tbl"><thead><tr><th class="cs"><input type="checkbox" data-ch="selPage"${allOn?' checked':''} aria-label="Select all on this page"></th><th>Date</th><th>Recipient</th><th class="hide-sm">Category</th><th class="amt">Amount</th></tr></thead><tbody>
+    ${rows.length?`<table class="tbl txt"><thead><tr><th class="cs"><input type="checkbox" data-ch="selPage"${allOn?' checked':''} aria-label="Select all on this page"></th><th>Date</th><th>Recipient</th><th class="hide-sm">Category</th><th class="amt">Amount</th></tr></thead><tbody>
     ${pg.map((t,i)=>{const g=tagOf(t),c=catOf(t,vm),sub=t.note&&t.note!==g?t.note:t.desc,grp=(F.sort==='new'||F.sort==='old')&&(!i||pg[i-1].d!==t.d);return `${grp?`<tr class="dgrp only-sm"><td colspan="5">${h(dayLabel(t.d))}</td></tr>`:''}<tr data-act="row" data-id="${h(t.id)}" class="${t.dir}${F.sel.has(t.id)?' sel':''}" tabindex="0">
       <td class="cs"><input type="checkbox" data-ch="selRow" data-id="${h(t.id)}"${F.sel.has(t.id)?' checked':''} aria-label="Select"></td>
       <td class="dcol">${+t.d.slice(8)} ${M3(+t.d.slice(5,7))}${F.allTime||V.period==='year'?` <span class="muted">${t.d.slice(2,4)}</span>`:''}<small>${DOW[new Date(t.d+'T00:00').getDay()]}</small></td>
-      <td><b>${h(nameOf(t,vm))}</b>${g?`<span class="tag">${h(g)}</span>`:''}<small class="desc">${h(sub)}</small><small class="only-sm">${h(c)}</small></td>
+      <td><b>${h(nameOf(t,vm))}</b>${g?`<span class="tag">${h(g)}</span>`:''}<small class="desc">${h(sub)}</small><small class="only-sm">${F.sort==='big'||F.sort==='small'?h(+t.d.slice(8)+' '+M3(+t.d.slice(5,7)))+' · ':''}${h(c)}</small></td>
       <td class="hide-sm"><select data-ch="txCat1" data-id="${h(t.id)}" aria-label="Category">${catOptions(t.cat,'Auto · '+catOf({...t,cat:''},vm))}</select></td>
       <td class="amt">${t.dir==='in'?'+':'−'}${inr(t.a,1)}<small class="hide-sm">${c==='Uncategorised'?'<span class="warn">no category</span>':''}</small></td></tr>`}).join('')}
     </tbody></table>
@@ -1265,12 +1292,12 @@ function viewCats(){
     ${st.budget?`<div style="margin-top:14px"><div class="row" style="justify-content:space-between;margin-bottom:6px"><span><b>${inr(st.spend)}</b> spent of ${inr(bud)}</span><span class="${pct>1?'warn':'muted'}">${pct>1?inr(st.spend-bud)+' over':inr(bud-st.spend)+' left'}</span></div>${prog(st.spend,bud)}</div>`:'<p class="hint" style="margin:10px 0 0">Everything you count as spending: food, rent, shopping and so on. Investments and transfers between your own accounts are not counted.</p>'}
   </div>
   <div class="card"><h2>Categories<span class="hint">Budgets are per month. Leave a budget empty if you don’t need one.</span></h2>
-    <table class="tbl"><thead><tr><th>Category</th><th class="amt">Payments</th><th class="amt">${st.yr?'This year':'This month'}</th><th>Monthly budget</th><th class="hide-sm" style="width:22%">Used</th><th></th></tr></thead><tbody>
+    <table class="tbl ctbl"><thead><tr><th>Category</th><th class="amt">Payments</th><th class="amt">${st.yr?'This year':'This month'}</th><th>Monthly budget</th><th style="width:22%">Used</th><th></th></tr></thead><tbody>
     ${Object.entries(KINDS).map(([k,l])=>{const cs=allCats().filter(c=>c.k===k).sort((a,b)=>((tot[b.n]||{}).s||0)-((tot[a.n]||{}).s||0));
       return `<tr><td colspan="6" style="background:var(--wk);font-size:12px;font-weight:600;color:var(--ink2);cursor:default">${h(l)}</td></tr>`+cs.map(c=>{const x=tot[c.n]||{s:0,n:0},b=+set.catBudgets[c.n]||0;
-        return `<tr data-act="catPay" data-c="${h(c.n)}"><td><b>${h(c.n)}</b>${custom.has(c.n)?' <span class="pill grey">yours</span>':''}</td><td class="amt">${x.n||'<span class="muted">0</span>'}</td><td class="amt">${x.s?inr(x.s):'<span class="muted">—</span>'}</td>
-        <td>${k==='spend'&&c.n!=='Uncategorised'?`<input class="num" type="number" min="0" step="100" inputmode="numeric" data-ch="catBud" data-c="${h(c.n)}" value="${b||''}" placeholder="No budget" aria-label="Budget for ${h(c.n)}">`:'<span class="muted">—</span>'}</td>
-        <td class="hide-sm">${k==='spend'&&c.n!=='Uncategorised'?prog(x.s,b*mult):''}</td>
+        return `<tr data-act="catPay" data-c="${h(c.n)}"><td><b>${h(c.n)}</b>${custom.has(c.n)?' <span class="pill grey">yours</span>':''}</td><td class="amt" data-l="Payments">${x.n||'<span class="muted">0</span>'}</td><td class="amt" data-l="${st.yr?'This year':'This month'}">${x.s?inr(x.s):'<span class="muted">—</span>'}</td>
+        <td class="bin">${k==='spend'&&c.n!=='Uncategorised'?`<input class="num" type="number" min="0" step="100" inputmode="numeric" data-ch="catBud" data-c="${h(c.n)}" value="${b||''}" placeholder="No budget" aria-label="Budget for ${h(c.n)}">`:''}</td>
+        <td class="bused">${k==='spend'&&c.n!=='Uncategorised'?prog(x.s,b*mult):''}</td>
         <td class="acts">${custom.has(c.n)?`<button class="ghost sm" data-act="delCat" data-c="${h(c.n)}" aria-label="Delete ${h(c.n)}">${ic('trash')}</button>`:''}</td></tr>`}).join('')}).join('')}
     </tbody></table>
     <form class="row" data-sub="addCat" style="margin-top:14px"><input name="n" maxlength="30" placeholder="New category, e.g. Pets" required style="max-width:240px" aria-label="New category name"><select name="k" style="width:auto" aria-label="Kind">${Object.entries(KINDS).map(([k,l])=>`<option value="${k}">${h(l)}</option>`).join('')}</select><button>${ic('plus')}Add category</button></form>
@@ -1303,11 +1330,11 @@ function viewRec(){
     ${need.length?`<div class="banner"><span><b>${inr(needSum)}</b> of spending across ${plural(need.length,'recipient')} has no category. Start with the biggest.</span></div>`:''}
     <div class="toolbar"><input type="search" id="rcq" data-in="rcq" placeholder="Search recipients" value="${h(F.q)}" autocomplete="off">
       <label class="check"><input type="checkbox" data-ch="recNeed"${F.need?' checked':''}> Only ones without a category (${need.length})</label></div>
-    ${pg.length?`<table class="tbl"><thead><tr><th>Recipient</th><th class="amt">Spent</th><th>Category</th><th class="acts"></th></tr></thead><tbody>
+    ${pg.length?`<table class="tbl ctbl"><thead><tr><th>Recipient</th><th class="amt">Spent</th><th>Category</th><th class="acts"></th></tr></thead><tbody>
     ${pg.map(r=>{const auto=C.guessCat(r.key||'','')||'';return `<tr><td><b>${h(r.name)}</b><small>${plural(r.n,'payment')}${r.ins?` · received ${inr(r.ins)}`:''} · last ${h(fmtD(r.last))}${r.u?` · <span class="warn">${inr(r.u)} without a category</span>`:''}</small></td>
-      <td class="amt">${inr(r.s)}</td>
-      <td><select data-ch="recCat" data-v="${h(r.rid)}" aria-label="Category for ${h(r.name)}">${catOptions(r.v?r.v.cat:'',auto?'Auto · '+auto:'Not set')}</select></td>
-      <td class="acts"><button class="sm ghost" data-act="recPay" data-v="${h(r.rid)}">Payments</button><button class="sm ghost" data-act="recRen" data-v="${h(r.rid)}">Rename</button><button class="sm ghost hide-sm" data-act="recMerge" data-v="${h(r.rid)}">Merge</button></td></tr>`}).join('')}
+      <td class="amt" data-l="Spent">${inr(r.s)}</td>
+      <td class="wide"><select data-ch="recCat" data-v="${h(r.rid)}" aria-label="Category for ${h(r.name)}">${catOptions(r.v?r.v.cat:'',auto?'Auto · '+auto:'Not set')}</select></td>
+      <td class="acts"><button class="sm ghost" data-act="recPay" data-v="${h(r.rid)}">Payments</button><button class="sm ghost" data-act="recRen" data-v="${h(r.rid)}">Rename</button><button class="sm ghost" data-act="recMerge" data-v="${h(r.rid)}">Merge</button></td></tr>`}).join('')}
     </tbody></table>
     <div class="pager"><span>${F.page*PER+1}–${F.page*PER+pg.length} of ${rows.length}</span>${pages>1?`<div class="row"><button class="sm" data-act="rcPage" data-v="-1"${F.page?'':' disabled'}>‹ Previous</button><span>Page ${F.page+1} of ${pages}</span><button class="sm" data-act="rcPage" data-v="1"${F.page<pages-1?'':' disabled'}>Next ›</button></div>`:''}</div>`
     :`<div class="empty">${F.need?'Every recipient has a category. Nice.':'No recipients match.'}</div>`}
@@ -1332,9 +1359,9 @@ function viewNotes(){
     <p class="muted" style="margin:0 0 14px">These are the comments you typed when paying, read from your statement. Similar spellings are merged (“unber” counts as “uber”). Set a category for a note and every payment with it follows, whoever you paid.</p>
     <div class="toolbar"><input type="search" id="ntq" data-in="ntq" placeholder="Search notes" value="${h(F.q)}" autocomplete="off">
       <label class="check"><input type="checkbox" data-ch="noteNeed"${F.need?' checked':''}> Only ones Tally couldn’t place (${unset})</label></div>
-    ${rows.length?`<table class="tbl"><thead><tr><th>Note</th><th class="amt">Payments</th><th class="amt">Spent</th><th>Category</th><th class="acts"></th></tr></thead><tbody>
-    ${rows.map(r=>{const gs=noteGuess(r.n);return `<tr><td><b>${h(r.n)}</b><small>last ${h(fmtD(r.last))}</small></td><td class="amt">${r.c}</td><td class="amt">${inr(r.s)}</td>
-      <td><select data-ch="noteCat" data-v="${h(r.n)}" aria-label="Category for ${h(r.n)}">${catOptions(set.noteCats[r.n]||'',gs?'Auto · '+gs:'Not set (uses recipient)')}</select></td>
+    ${rows.length?`<table class="tbl ctbl"><thead><tr><th>Note</th><th class="amt">Payments</th><th class="amt">Spent</th><th>Category</th><th class="acts"></th></tr></thead><tbody>
+    ${rows.map(r=>{const gs=noteGuess(r.n);return `<tr><td><b>${h(r.n)}</b><small>last ${h(fmtD(r.last))}</small></td><td class="amt" data-l="Payments">${r.c}</td><td class="amt" data-l="Spent">${inr(r.s)}</td>
+      <td class="wide"><select data-ch="noteCat" data-v="${h(r.n)}" aria-label="Category for ${h(r.n)}">${catOptions(set.noteCats[r.n]||'',gs?'Auto · '+gs:'Not set (uses recipient)')}</select></td>
       <td class="acts"><button class="sm ghost" data-act="notePay" data-v="${h(r.n)}">Payments</button></td></tr>`}).join('')}
     </tbody></table>`:`<div class="empty">${all.length?'No notes match.':'No notes found. When you pay by UPI, type what it’s for in the note or remarks field and it will show up here.'}</div>`}
   </div>`;
@@ -1472,17 +1499,17 @@ function go(p){
   render();main.scrollTo(0,0);window.scrollTo(0,0);
 }
 main.addEventListener('animationend',()=>main.classList.remove('sl-l','sl-r'));
-function showTx(f){Object.assign(V.tx,{from:'',q:'',dir:'all',cat:'',tag:'',rid:'',date:'',kind:'',small:false,allTime:false,page:0},f);V.tx.sel.clear();go('tx')}
+function showTx(f){Object.assign(V.tx,{jump:Object.keys(f).some(k=>k!=='sort'),from:'',q:'',dir:'all',cat:'',tag:'',rid:'',date:'',kind:'',small:false,allTime:false,page:0},f);V.tx.sel.clear();go('tx')}
 function shift(n){V.month=shiftM(V.month,V.period==='year'?12*n:n);V.moved=true;V.pick=null;V.tx.page=0;render()}
 function openPick(){
   const p=V.pick;if(!p)return;
   if(p.t==='month'){V.period='month';V.month=periodKey()+'-'+C.pad(p.v);V.pick=null;V.moved=true;return render()}
-  if(p.t==='date')return showTx({date:p.v});
-  if(p.t==='cat')return showTx({cat:p.v});
-  if(p.t==='tag')return showTx({tag:p.v});
-  if(p.t==='small')return showTx({small:true});
-  if(p.t==='spend'||p.t==='income'||p.t==='kept')return showTx({kind:p.t});
-  if(p.t==='vend'){const vm=vmap(),t=periodTx(periodKey()).find(x=>nameOf(x,vm)===p.v);return showTx(t&&ridOf(t,vm)?{rid:ridOf(t,vm)}:{q:p.v})}
+  if(p.t==='date')return showTx({date:p.v,from:'dash'});
+  if(p.t==='cat')return showTx({cat:p.v,from:'dash'});
+  if(p.t==='tag')return showTx({tag:p.v,from:'dash'});
+  if(p.t==='small')return showTx({small:true,from:'dash'});
+  if(p.t==='spend'||p.t==='income'||p.t==='kept')return showTx({kind:p.t,from:'dash'});
+  if(p.t==='vend'){const vm=vmap(),t=periodTx(periodKey()).find(x=>nameOf(x,vm)===p.v);return showTx(t&&ridOf(t,vm)?{rid:ridOf(t,vm),from:'dash'}:{q:p.v,from:'dash'})}
 }
 /* On opening, show the latest month that has data rather than an empty current month */
 function jumpToData(){
@@ -1529,7 +1556,7 @@ function openTx(id){
       <label class="field"><span>Category</span><select name="cat">${catOptions(t.cat,isNew?'Automatic':'Automatic · '+auto)}</select></label>
       <label class="field"><span>Note</span><input name="note" value="${h(t.note||'')}" placeholder="e.g. lunch, petrol" maxlength="60"></label>
       ${others?`<label class="check"><input type="checkbox" name="all" value="1"> Use this name and category for all ${others+1} payments to ${h(name)}, and for future imports</label>`:''}
-      ${t0&&(t0.desc||t0.ref)?`<div class="raw">${t0.desc?'From your statement: '+h(t0.desc):''}${t0.ref?`<br>Tally reference ${h(t0.ref)} (random, not your bank’s)`:''}</div>`:''}
+      ${t0&&(t0.desc||t0.ref)?`<div class="raw">${t0.desc?'From your statement: '+h(t0.desc):''}${t0.ref?`${t0.desc?'<br>':''}Tally reference ${h(t0.ref)} (random, not your bank’s)`:''}</div>`:''}
     </form>
     <div class="dfoot">${isNew?'':`<button class="danger" data-act="delTx" data-id="${h(t0.id)}">${ic('trash')}Delete</button>`}<button class="${isNew?'':'ghost'}" style="${isNew?'':'margin-left:auto'}" data-act="closeDrawer">Cancel</button>${isNew?'<button type="submit" form="txf" name="again" value="1">Save and add another</button>':''}<button type="submit" form="txf" class="primary">Save</button></div>`);
 }
@@ -1544,7 +1571,7 @@ function saveTx(form,e){
   const vendorFor=n=>{let v=byName(n);if(!v){v={id:'v'+uid8(),name:n,cat:'',keys:[]};S.vendors.push(v)}return v};
   if(!id){
     addTxns([{d,a:amt,dir,desc:'',key:'',vid:name?vendorFor(name).id:'',cat,note}],'');
-    toast(`Added ${inr(amt)}${name?' · '+name:''}`,UNDO);
+    toast(`Added ${inr(amt,1)}${name?' · '+name:''}${d>today()?' · dated after today':''}`,UNDO);
     if(e.submitter&&e.submitter.name==='again'){render();form.reset();form.elements.d.value=d;form.elements.a.focus();return}
     closeDrawer();render();return;
   }
@@ -1554,7 +1581,7 @@ function saveTx(form,e){
   if(all&&rid){
     let v=ensureVendor(rid);
     if(name&&name!==oldName){const other=byName(name);if(other&&other.id!==v.id){mergeVendors(v,other);v=other}else v.name=name}
-    if(cat){v.cat=cat;for(const y of allTxns())if(y.vid===v.id)y.cat=''}else x.cat='';
+    if(cat)setRecCat(v,cat);else x.cat='';
   }else{
     if(name&&name!==oldName)x.vid=vendorFor(name).id;
     x.cat=cat;
@@ -1744,10 +1771,10 @@ async function setTxCat(id,val){
   const vm=vmap(),t=findTxn(id);if(!t)return;
   snapshot();t.cat=val;mark(['m'+t.d.slice(0,7)]);render();
   const rid=ridOf(t,vm),others=rid?allTxns().filter(x=>x.id!==t.id&&ridOf(x,vm)===rid).length:0,nm=nameOf(t,vm);
-  toast(val?`Set to ${val}`:'Category set to automatic',val&&others?[...UNDO,{l:`Use for all ${others+1} from ${nm}`,f:()=>{snapshot();const v=ensureVendor(rid);v.cat=val;for(const y of allTxns())if(y.vid===v.id)y.cat='';touchAll();render();toast(`${v.name} is now ${val}`,UNDO)}}]:UNDO);
+  toast(val?`Set to ${val}`:'Category set to automatic',val&&others?[...UNDO,{l:`Use for all ${others+1} from ${nm}`,f:()=>{snapshot();const v=ensureVendor(rid);setRecCat(v,val);touchAll();render();toast(`${v.name} is now ${val}`,UNDO)}}]:UNDO);
 }
 const ACT={
-  go:el=>go(el.dataset.v),
+  go:el=>{const p=el.dataset.v;if(p==='tx'&&V.tx.jump&&el.closest('.nav'))return showTx({});go(p)},
   per:el=>{V.period=el.dataset.v;V.pick=null;V.tx.page=0;render()},
   shift:el=>shift(+el.dataset.v),
   addTx:()=>openTx(null),
@@ -1766,7 +1793,7 @@ const ACT={
   editTx:el=>openTx(el.dataset.id),
   row:(el,e)=>{if(e.target.closest('input,select,button,a,label'))return;openTx(el.dataset.id)},
   unfilter:el=>{const k=el.dataset.v,F=V.tx;if(k==='allTime'||k==='small')F[k]=false;else if(k==='dir')F.dir='all';else F[k]='';F.page=0;render()},
-  clearFilters:()=>showTx({}),
+  clearFilters:()=>showTx({sort:'new'}),
   txPage:el=>{V.tx.page+=+el.dataset.v;render();main.scrollTo(0,0);window.scrollTo(0,0)},
   rcPage:el=>{V.rc.page+=+el.dataset.v;render();main.scrollTo(0,0);window.scrollTo(0,0)},
   selNone:()=>{V.tx.sel.clear();render()},
