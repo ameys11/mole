@@ -248,7 +248,7 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
   <aside class="side">
     <div class="brand"><i>₹</i>Tally<span>2.0</span></div>
     <nav class="nav" id="nav"></nav>
-    <div class="foot"><svg class="i" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Your data stays on this device. Bank reference numbers are never stored.</span></div>
+    <div class="foot"><svg class="i" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span id="footTxt">Your data stays on this device. Bank reference numbers are never stored.</span></div>
   </aside>
   <div class="mainwrap">
     <header class="top">
@@ -267,6 +267,11 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
 <div id="toast" role="status"></div>
 <input type="file" id="fi" hidden>
 <input type="file" id="fiBackup" hidden>
+<script src="vendor/firebase-app-compat.js"></script>
+<script src="vendor/firebase-auth-compat.js"></script>
+<script src="vendor/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="sync.js"></script>
 <script>window.Core=(()=>{
 const MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const pad=n=>String(n).padStart(2,'0');
@@ -527,15 +532,18 @@ const PAGES=[['dash','Dashboard','Home'],['tx','Transactions','Payments'],['cats
 const PERIOD_PAGES=new Set(['dash','tx','cats']);
 
 /* ---------- state ---------- */
-const blankS=()=>({vendors:[],settings:{budget:0,catBudgets:{},customCats:[],noteCats:{}},imports:[],months:{}});
+const blankS=()=>({vendors:[],settings:{budget:0,catBudgets:{},customCats:[],noteCats:{}},imports:[],months:{},gone:{},su:0});
 function normS(x){
   x=x||{};const s=x.settings||{};
-  return{vendors:Array.isArray(x.vendors)?x.vendors.filter(v=>v&&v.id).map(v=>({id:v.id,name:String(v.name||''),cat:v.cat||'',keys:[...(v.keys||[])]})):[],
+  return{vendors:Array.isArray(x.vendors)?x.vendors.filter(v=>v&&v.id).map(v=>({id:v.id,name:String(v.name||''),cat:v.cat||'',keys:[...(v.keys||[])],...(v.u?{u:v.u}:{})})):[],
     settings:{budget:+s.budget||0,catBudgets:{...(s.catBudgets||{})},customCats:Array.isArray(s.customCats)?s.customCats.filter(c=>c&&c.n&&KINDS[c.k]):[],noteCats:{...(s.noteCats||{})}},
     imports:Array.isArray(x.imports)?x.imports:[],
-    months:x.months&&typeof x.months==='object'?x.months:{}};
+    months:x.months&&typeof x.months==='object'?x.months:{},
+    gone:x.gone&&typeof x.gone==='object'?x.gone:{},su:+x.su||0};
 }
 let S=blankS();
+/* Firebase sync (only when firebase-config.js is filled in): see initFirebase */
+let fbMode=false,syncState='off',syncUser=null,fs=null,unsub=null,base={};
 let ready=false,dbRef=null,storeNote='',undoStack=[],dirty=new Set(),inflight=0,chain=Promise.resolve(),flushT=0,installEv=null;
 const V={page:'dash',month:today().slice(0,7),period:'month',pick:null,brk:'cat',nq:'',moved:false,sample:false,
   tx:{q:'',dir:'all',cat:'',tag:'',rid:'',date:'',small:false,allTime:false,sort:'new',page:0,sel:new Set(),pageIds:[]},
@@ -637,8 +645,10 @@ function canEdit(){if(!ready){toast('Still loading your saved data…');return f
 function guard(){if(isSample()){toast('This is sample data. Exit the sample to work with your own.');return true}return !canEdit()}
 function mark(keys){for(const k of keys)dirty.add(k);clearTimeout(flushT);flushT=setTimeout(flush,400)}
 function touchAll(){mark(['meta',...Object.keys(S.months).map(k=>'m'+k)])}
+function saveLocal(){try{localStorage.setItem('tally2',JSON.stringify(S))}catch(e){toast('Could not save: this browser’s storage is full. Download a backup.')}}
 function flush(){
   const keys=[...dirty];dirty.clear();
+  if(fbMode){if(dbRef){reconcile({});pushPending()}else saveLocal();return}
   if(!dbRef){try{localStorage.setItem('tally2',JSON.stringify(S))}catch(e){toast('Could not save: this browser’s storage is full. Download a backup.')}return}
   inflight++;
   chain=chain.then(async()=>{
@@ -659,6 +669,7 @@ function applyRemote(snap){
   S=normS({...(meta||{}),months});
 }
 async function initStore(){
+  if(window.TALLY_FIREBASE&&window.firebase&&window.TallySync)return initFirebase();
   const timer=setTimeout(()=>{if(!ready){storeNote='Can’t reach your saved data yet. Still trying.';render()}},10000);
   let db=null,u=null;
   try{if(window.claude&&claude.use){[db,u]=await Promise.all([claude.use('db'),claude.use('user')])}}catch(e){}
@@ -675,6 +686,121 @@ async function initStore(){
     if(snap.metadata.hasPendingWrites)return;
     if(!snap.metadata.fromCache||!ready){applyRemote(snap);if(ready){migrate();jumpToData()}SAMPLE=null;render()}
   },e=>{clearTimeout(timer);ready=true;storeNote='Sync stopped. Changes may not save; reload to reconnect.';render()});
+}
+/* ---------- Firebase sync ----------
+   S is always saved in this browser first. When signed in, base holds the copy of each document as the
+   server last had it; anything that differs from base is stamped (TallySync.stampDocs) and queued in
+   tally2-pending, then written with a transaction that merges it with the server copy. */
+const TS=window.TallySync;
+const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+/* Save the server copy before S, so another window that reloads S on the storage event sees a matching base.
+   If it doesn't fit, drop it: the next start then merges like a first sign-in instead of trusting an old base. */
+function saveBase(){if(!lsSet('tally2-base',base)){localStorage.removeItem('tally2-base');toast('Storage is full. Sync still works, but download a backup now.')}}
+function setSync(st){if(syncState!==st){syncState=st;render()}}
+/* Fold server documents into S, stamping local changes first so they keep priority over older copies */
+function reconcile(remote){
+  const local=TS.stampDocs(TS.docsFromState(S),base,Date.now());
+  base=TS.advanceBase(base,remote);
+  for(const k in remote)local[k]=TS.mergeDoc(k,local[k],base[k]);
+  S=normS(TS.stateFromDocs(local));saveBase();saveLocal();
+  const ch=TS.changedKeys(local,base);
+  if(ch.length)lsSet('tally2-pending',[...new Set([...lsGet('tally2-pending',[]),...ch])]);
+}
+const docEmpty=(k,d)=>k!=='meta'&&!d.txns.length&&!Object.keys(d.gone).length;
+let pushing=false,pushAgain=false;
+async function pushPending(){
+  if(!dbRef)return;
+  if(pushing){pushAgain=true;return}
+  pushing=true;inflight++;
+  try{
+    let rounds=0;
+    do{
+      pushAgain=false;
+      for(const k of lsGet('tally2-pending',[])){
+        if(!navigator.onLine){setSync('offline');return}
+        const ref=dbRef.doc(k),mine=TS.docsFromState(S)[k];
+        const merged=await fs.runTransaction(async tr=>{
+          const snap=await tr.get(ref),m=TS.mergeDoc(k,mine,snap.exists?snap.data():null);
+          if(docEmpty(k,m))tr.delete(ref);else tr.set(ref,m);
+          return m;
+        });
+        lsSet('tally2-pending',lsGet('tally2-pending',[]).filter(x=>x!==k));
+        reconcile({[k]:merged});
+      }
+    }while((pushAgain||lsGet('tally2-pending',[]).length)&&++rounds<5);
+    setSync('synced');render();
+  }catch(e){setSync(e&&e.code==='unavailable'||!navigator.onLine?'offline':'error')}
+  finally{pushing=false;inflight--}
+}
+/* First sign-in on this device: merge what is saved here into the account, one statement line once */
+async function firstSync(ref,uid){
+  const snap=await ref.get({source:'server'}),remote={};
+  for(const d of snap.docs)remote[d.id]=d.data();
+  const local=TS.docsFromState(S),merged={};
+  for(const k of new Set([...Object.keys(local),...Object.keys(remote)]))merged[k]=TS.mergeDoc(k,local[k],remote[k],{fp:C.fp});
+  base=remote;S=normS(TS.stateFromDocs(merged));saveBase();saveLocal();
+  lsSet('tally2-pending',TS.changedKeys(merged,remote));
+  localStorage.setItem('tally2-uid',uid);
+}
+async function startSync(user){
+  syncUser={email:user.email||''};syncState='connecting';render();
+  // dbRef stays null until base is settled, so edits meanwhile are only saved locally (flush), never stamped against an empty base
+  const ref=fs.collection('users/'+user.uid+'/data'),prev=localStorage.getItem('tally2-uid');
+  try{
+    if(prev&&prev!==user.uid){
+      // A different account: don't copy the last account's data into this one (it is safe in that account)
+      S=blankS();base={};for(const k of ['tally2-base','tally2-pending'])localStorage.removeItem(k);saveLocal();
+      toast('Switched account. Showing this account’s data.');
+    }
+    if(prev!==user.uid||!localStorage.getItem('tally2-base'))await firstSync(ref,user.uid);
+    else{
+      // Same account as before: read S and base together (another window may have just written both)
+      base=lsGet('tally2-base',{});const x=lsGet('tally2',null);if(x&&x.months)S=normS(x);
+    }
+    dbRef=ref;
+    reconcile({}); // stamps anything changed while signed out against the kept base
+  }catch(e){dbRef=null;syncState=navigator.onLine?'error':'offline';render();setTimeout(()=>{if(fbMode&&firebase.auth().currentUser&&!dbRef)startSync(firebase.auth().currentUser)},30000);return}
+  migrate();jumpToData();render();
+  unsub=dbRef.onSnapshot({includeMetadataChanges:true},snap=>{
+    if(snap.metadata.hasPendingWrites)return;
+    const remote={};
+    for(const ch of snap.docChanges())if(ch.type!=='removed')remote[ch.doc.id]=ch.doc.data();
+    if(Object.keys(remote).length){reconcile(remote);SAMPLE=null;render()}
+    if(!snap.metadata.fromCache&&!lsGet('tally2-pending',[]).length)setSync('synced');
+    else if(!navigator.onLine)setSync('offline');
+  },e=>setSync('error'));
+  pushPending();
+}
+function initFirebase(){
+  fbMode=true;
+  const x=lsGet('tally2',null);if(x&&x.months)S=normS(x);
+  ready=true;migrate();jumpToData();render();
+  firebase.initializeApp(window.TALLY_FIREBASE);
+  fs=firebase.firestore();
+  fs.settings({ignoreUndefinedProperties:true,merge:true});
+  fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+  firebase.auth().onAuthStateChanged(u=>{if(u)startSync(u);else{syncUser=null;setSync('off')}});
+  window.addEventListener('online',()=>{if(dbRef)pushPending()});
+  // Another Tally window on this device saved: pick up its S (and the base it wrote just before)
+  window.addEventListener('storage',e=>{if(e.key!=='tally2'||dirty.size)return;const x=lsGet('tally2',null);if(x&&x.months){S=normS(x);base=lsGet('tally2-base',base);render()}});
+  window.addEventListener('offline',()=>{if(dbRef)setSync('offline')});
+  setInterval(()=>{if(dbRef&&lsGet('tally2-pending',[]).length)pushPending()},30000);
+}
+async function signIn(){
+  try{await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())}
+  catch(e){
+    console.warn('[Tally] sign-in failed',e&&e.code,e&&e.message);
+    if(e&&e.code==='auth/popup-blocked')toast('Allow pop-ups for Tally to sign in');
+    else if(!(e&&(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request')))toast(e&&e.code==='auth/network-request-failed'?'Could not sign in. Check your connection and try again.':`Could not sign in (${h(e&&e.code||'unknown error')}).`);
+  }
+}
+async function signOut(){
+  if(lsGet('tally2-pending',[]).length&&navigator.onLine)await pushPending();
+  if(unsub){unsub();unsub=null}
+  // Keep tally2-uid and tally2-base: signing back in to the same account then syncs what changed while signed out
+  dbRef=null;
+  await firebase.auth().signOut();syncUser=null;setSync('off');
 }
 /* Older saved data: give each transaction a random ref and strip bank numbers from its description */
 function migrate(){
@@ -880,7 +1006,7 @@ function viewWelcome(){
     <h2>Welcome to Tally</h2>
     <p>See where your money goes. Import a statement from your bank and Tally sorts it into categories, spots your regular payments and reads the notes you add to UPI payments, like “lunch” or “petrol”.</p>
     <div class="row"><button class="primary" data-act="go" data-v="imp">${ic('imp')}Import a statement</button><button data-act="addTx">${ic('plus')}Add an expense</button><button class="ghost" data-act="sample">Explore with sample data</button></div>
-    <ul><li>Everything stays on this device. Nothing is uploaded anywhere.</li><li>Bank reference, card and account numbers are removed when you import.</li><li>Works offline and installs as an app on your computer or phone.</li></ul>
+    <ul><li>${fbMode?'Your data stays on this device unless you sign in to sync across devices.':'Everything stays on this device. Nothing is uploaded anywhere.'}</li><li>Bank reference, card and account numbers are removed when you import.</li><li>Works offline and installs as an app on your computer or phone.</li></ul>
   </div>`;
 }
 function viewDash(){
@@ -1165,15 +1291,15 @@ function viewSet(){
       <span class="muted">Transactions</span><b>${tx.length.toLocaleString('en-IN')}</b>
       <span class="muted">Dates</span><b>${ds.length?h(fmtD(ds[0]))+' – '+h(fmtD(ds[ds.length-1])):'—'}</b>
       <span class="muted">Saved recipients</span><b>${S.vendors.length}</b>
-      <span class="muted">Stored</span><b>${dbRef?'In your Claude account':'In this browser, on this device'}${size?` · ${Math.max(1,Math.round(size/1024)).toLocaleString('en-IN')} KB`:''}</b></div>
-      <p class="hint" style="margin:12px 0 0">Each browser and phone keeps its own copy. To move your data to another device, download a full backup here and restore it there.</p></div>
+      <span class="muted">Stored</span><b>${fbMode&&syncUser?'In your account (synced)':dbRef?'In your Claude account':'In this browser, on this device'}${size?` · ${Math.max(1,Math.round(size/1024)).toLocaleString('en-IN')} KB`:''}</b></div>
+      <p class="hint" style="margin:12px 0 0">${fbMode?'Sign in on each device to keep them in sync.':'Each browser and phone keeps its own copy. To move your data to another device, download a full backup here and restore it there.'}</p>${fbMode?`<div class="row" style="margin-top:12px">${syncUser?`<span class="muted">${h(syncUser.email)}</span><button class="sm" data-act="signOut">Sign out</button>`:'<button class="primary" data-act="signIn">Sign in to sync</button>'}</div>`:''}</div>
     <div class="card"><h2>Backup</h2><p class="muted" style="margin:0 0 12px">Clearing your browser’s site data deletes everything Tally stores. Download a backup now and then.</p>
       <div class="row"><button data-act="dlJson">${ic('dl')}Download full backup</button><button data-act="dlCsv">${ic('dl')}Download transactions (CSV)</button><button data-act="restore">${ic('imp')}Restore a backup</button></div></div>
-    <div class="card"><h2>Delete everything</h2><p class="muted" style="margin:0 0 12px">Removes all transactions, recipients, notes and budgets from this device.</p><div><button class="danger" data-act="wipe"${tx.length?'':' disabled'}>${ic('trash')}Delete all data</button></div></div>
+    <div class="card"><h2>Delete everything</h2><p class="muted" style="margin:0 0 12px">Removes all transactions, recipients, notes and budgets from this device${fbMode&&syncUser?' and your account':''}.</p><div><button class="danger" data-act="wipe"${tx.length?'':' disabled'}>${ic('trash')}Delete all data</button></div></div>
   </div><div class="stack">
     <div class="card"><h2>App</h2>${standalone?'<p style="margin:0">Tally is installed and works offline.</p>':installEv?'<p style="margin:0 0 12px">Install Tally to open it from your Start menu, dock or home screen. It works offline.</p><div><button class="primary" data-act="install">Install app</button></div>':'<p class="muted" style="margin:0">To install, use the install icon at the right of the address bar in Chrome or Edge. On Android, open the ⋮ menu and choose “Add to Home screen”.</p>'}</div>
     <div class="card"><h2>Privacy</h2><ul class="muted" style="margin:0;padding-left:18px;display:grid;gap:6px">
-      <li>Tally has no server. Your statements are read inside this browser and never uploaded.</li>
+      <li>${fbMode&&syncUser?'Your statements are read inside this browser. Only the cleaned transactions are saved to your account.':'Tally has no server. Your statements are read inside this browser and never uploaded.'}</li>
       <li>UPI reference numbers, UTRs, card and account numbers are removed on import. Each transaction gets a random reference instead.</li>
       <li>A short one-way code of each original line is kept, only to recognise a statement you import twice.</li>
       <li>Anyone who can use this browser profile can open Tally, so lock your computer or phone.</li></ul></div>
@@ -1212,6 +1338,14 @@ function render(){
   for(const[k,v]of Object.entries(keep)){const el=main.querySelector(`[data-keep="${k}"]`);if(el)el.scrollTop=v}
   if(fid){const el=document.getElementById(fid);if(el){el.focus();if(caret&&el.setSelectionRange)try{el.setSelectionRange(caret[0],caret[1])}catch(e){}}}
   if($('#nq'))filterNotes();
+  renderFoot();
+}
+const SYNC_TXT={synced:'Synced just now',offline:'Offline, changes will sync',error:'Sync problem. Changes are kept here.',connecting:'Connecting…'};
+function renderFoot(){
+  const el=$('#footTxt');if(!el||!fbMode)return;
+  el.innerHTML=syncUser
+    ?`${h(SYNC_TXT[syncState]||SYNC_TXT.connecting)}<br><small>${h(syncUser.email)}</small>`
+    :`Your data stays on this device unless you sign in to sync. Bank reference numbers are never stored.<br><button class="link" data-act="signIn">Sign in to sync</button>`;
 }
 function go(p){V.page=p;if(p!=='imp')V.impDone=null;render();main.scrollTo(0,0);window.scrollTo(0,0)}
 function showTx(f){Object.assign(V.tx,{from:'',q:'',dir:'all',cat:'',tag:'',rid:'',date:'',kind:'',small:false,allTime:false,page:0},f);V.tx.sel.clear();go('tx')}
@@ -1565,9 +1699,11 @@ const ACT={
   dlCsv:()=>{if(!hasData())return toast('Nothing to download yet');download(`tally-transactions-${stamp()}.csv`,csvText(),'text/csv')},
   dlJson:()=>{if(!hasData())return toast('Nothing to back up yet');download(`tally-backup-${stamp()}.json`,JSON.stringify(S),'application/json')},
   restore:()=>$('#fiBackup').click(),
+  signIn:()=>signIn(),
+  signOut:()=>signOut(),
   wipe:async()=>{
     if(!canEdit())return;const n=allTxns().length;
-    if(!await confirmBox({title:'Delete all data?',text:`This removes <b>${plural(n,'transaction')}</b>, your recipients, notes and budgets from this device. If you might want them back, download a backup first.`,ok:'Delete everything',danger:true}))return;
+    if(!await confirmBox({title:'Delete all data?',text:`This removes <b>${plural(n,'transaction')}</b>, your recipients, notes and budgets from this device${fbMode&&syncUser?' and your account (so from all your devices)':''}. If you might want them back, download a backup first.`,ok:'Delete everything',danger:true}))return;
     snapshot();replaceAll(blankS());V.pick=null;go('dash');toast('All data deleted',UNDO);
   },
   install:async()=>{if(!installEv)return;installEv.prompt();const r=await installEv.userChoice;installEv=null;render();if(r.outcome==='accepted')toast('Installed. Open Tally from your Start menu or home screen.')},

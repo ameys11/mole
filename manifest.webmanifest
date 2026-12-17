@@ -1,7 +1,7 @@
 {
   "name": "Tally 2.0",
   "short_name": "Tally",
-  "description": "Personal expense and savings tracker. Your data stays on this device.",
+  "description": "Personal expense and savings tracker. Your data stays on this device unless you sign in to sync.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

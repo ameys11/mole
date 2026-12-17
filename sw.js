@@ -1,8 +1,9 @@
 // Offline support for Tally. Keeps a copy of the app files so it opens without internet.
 // Your transactions are not stored here: they live in the browser's local storage.
 // When you change any file, bump VERSION so installed copies pick up the update.
-const VERSION = 'tally-v1';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './xlsx.full.min.js'];
+const VERSION = 'tally-v2';
+const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './xlsx.full.min.js',
+  './sync.js', './firebase-config.js', './vendor/firebase-app-compat.js', './vendor/firebase-auth-compat.js', './vendor/firebase-firestore-compat.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
