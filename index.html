@@ -331,6 +331,8 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
   #imph td.ac{grid-area:ac}#imph td.ac select{width:100%;max-width:none}#imph td.acts{grid-area:x}
 }
 #imph span.only-sm{display:none}@media(max-width:760px){#imph span.only-sm{display:inline}}
+/* Name question on the Dashboard */
+.nmb{flex-wrap:wrap}.nmb>span{flex:1 1 100%}.nmb input{flex:1 1 200px;width:auto;min-height:34px;padding:4px 10px}
 /* Transfer review list */
 .trh{margin:6px 0 4px;font-size:13px;font-weight:600;color:var(--ink2)}
 .trr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line);cursor:pointer}
@@ -583,6 +585,16 @@ function selfMatch(text,selfNames){
   }
   return false;
 }
+// A guess at your full name as banks print it: of your recipients whose name has the hint's first word (e.g. from "Amey S"),
+// the one with the most words; ties go to one that starts with that word, then to the most payments. '' if none.
+function guessSelfName(names,hint){
+  const f=nameWords(hint)[0];if(!f||f.length<4)return '';
+  let best=null,bk=null;
+  for(const x of names||[]){const w=nameWords(x&&x.name);if(!w.some(y=>wordEq(y,f)))continue;
+    const k=[w.length,wordEq(w[0],f)?1:0,+x.n||0];
+    if(!bk||k[0]>bk[0]||(k[0]===bk[0]&&(k[1]>bk[1]||(k[1]===bk[1]&&k[2]>bk[2])))){best=x.name;bk=k}}
+  return best?String(best).trim():'';
+}
 // txns: [{id,d,a,dir,desc,key,name,acct,cat,nt,isTransfer}] → [{id,why:'name'|'pair'}]
 function findTransfers(txns,opts){
   opts=opts||{};const out=new Map();
@@ -645,7 +657,7 @@ function sample(today){
   return T.map((t,i)=>({id:'s'+i,...t,desc:scrub(t.desc),key:extractRecipient(t.desc),h:hash32(norm(t.desc)),ref:newRef()}));
 }
 
-return{parseCSV,findHeader,parseAmt,parseDate,extractRecipient,guessCat,buildTxns,sample,CATS,title,fp,ymd,pad,classify,scrub,hash32,norm,newRef,noteFromDesc,closingBalance,selfMatch,findTransfers};
+return{parseCSV,findHeader,parseAmt,parseDate,extractRecipient,guessCat,buildTxns,sample,CATS,title,fp,ymd,pad,classify,scrub,hash32,norm,newRef,noteFromDesc,closingBalance,selfMatch,findTransfers,guessSelfName};
 })();
 </script>
 <script>{
@@ -762,8 +774,24 @@ const shiftM=(m,n)=>{const d=new Date(+m.slice(0,4),+m.slice(5,7)-1+n,1);return 
 const mName=m=>MONTHS[+m.slice(5,7)-1]+' '+m.slice(0,4);
 /* Bank accounts: named by you (no account numbers kept). Each import belongs to one; its balance comes from the statement. */
 const accounts=()=>S.settings.accounts;
-// Your name as banks print it; until you type one, the name on your Google account
-const selfNames=()=>S.settings.selfNames||(syncUser&&syncUser.displayName)||'';
+// Your name as banks print it (asked once on the Dashboard; also in Settings)
+const selfNames=()=>S.settings.selfNames||'';
+// Pre-fill for that question: your fullest-looking name among recipients, using your Google name as the hint
+function nameGuess(){const vm=vmap(),c={};for(const t of allTxns()){const n=nameOf(t,vm);c[n]=(c[n]||0)+1}return C.guessSelfName(Object.entries(c).map(([name,n])=>({name,n})),syncUser&&syncUser.name)}
+// Payments to or from your own name become Transfer automatically, only when you save your name (all payments)
+// or import a statement (its new rows). Never on load or sync, so an Undo stays undone.
+function autoMarkOwn(list){
+  if(!selfNames()||isSample())return 0;
+  const want=list?new Set(list.map(t=>t.id)):null;let n=0;
+  for(const x of transferCands())if(x.why==='name'&&(!want||want.has(x.t.id))){x.t.cat='Transfer';delete x.t.nt;n++}
+  return n;
+}
+function saveSelfName(v){
+  if(guard())return render();
+  v=String(v||'').replace(/\s+/g,' ').trim().slice(0,120);if(v===selfNames())return render();
+  snapshot();S.settings.selfNames=v;mark(['meta']);const n=autoMarkOwn();if(n)touchAll();render();
+  toast(v?(n?`Name saved · moved ${plural(n,'payment')} to Transfers`:'Name saved'):'Name removed',UNDO);
+}
 // Dashboard tile: money in your bank accounts now, from the newest statement of each (not tied to the month shown)
 function bankTile(){
   const L=isSample()?[]:accounts().filter(a=>a.balD);
@@ -930,7 +958,7 @@ async function firstSync(ref,uid){
   localStorage.setItem('tally2-uid',uid);
 }
 async function startSync(user){
-  syncUser={email:user.email||''};syncState='connecting';render();
+  syncUser={email:user.email||'',name:user.displayName||''};syncState='connecting';render();
   // dbRef stays null until base is settled, so edits meanwhile are only saved locally (flush), never stamped against an empty base
   const ref=fs.collection('users/'+user.uid+'/data'),prev=localStorage.getItem('tally2-uid');
   try{
@@ -1292,8 +1320,9 @@ function viewDash(){
     dNote=ds&&u?`${ds>u*1.1?'<em class=up>Above</em>':ds<u*0.9?'<em class=dn>Below</em>':'About'} your usual ${DOW[w]} (${inr(u)})`:''}
   const showDate=V.pick.t!=='date';
   const unc=st.cats['Uncategorised']||0;
-  const trc=isSample()||V.trHide?[]:transferCands(),trSum=trc.reduce((s,x)=>s+x.t.a,0);
+  const trc=isSample()||V.trHide?[]:transferCands(),trSum=trc.reduce((s,x)=>s+x.t.a,0),askName=!isSample()&&!selfNames()&&!V.nmHide&&hasData();
   const banner=isSample()?`<div class="banner"><span>You’re exploring <b>sample data</b>. Nothing here is yours, and it disappears when you add your own.</span><button class="sm" data-act="exitSample">Exit sample</button></div>`
+    :askName?`<form class="banner nmb" data-sub="selfName"><span>Tally can leave out money you move between your own accounts. Your name as banks print it:</span><input name="v" value="${h(nameGuess())}" placeholder="e.g. Amey Vinay Sonawadekar" maxlength="120" autocomplete="name" required aria-label="Your name as banks print it"><button class="sm primary">Save</button><button type="button" class="sm ghost" data-act="nmHide">Not now</button></form>`
     :trc.length?`<div class="banner"><span>Found <b>${trc.length}</b> possible ${trc.length===1?'transfer':'transfers'} between your own accounts (<b>${inr(trSum)}</b>). Right now ${trc.length===1?'it counts':'they count'} as spending and income.${selfNames()?'':' Add your name in Settings to find more.'}</span><button class="sm" data-act="trReview">Review</button><button class="sm ghost" data-act="trHide">Not now</button></div>`
     :st.spend&&unc/st.spend>=0.15?`<div class="banner"><span><b>${inr(unc)}</b> (${Math.round(unc/st.spend*100)}%) of this ${yr?'year':'month'}’s spending has no category, so the breakdown below is incomplete.</span><button class="sm" data-act="needRec">Sort recipients</button></div>`:'';
   return `${banner}
@@ -1506,7 +1535,7 @@ function viewImp(){
       <div class="row" style="margin-top:12px">${fresh?`<button class="primary" data-act="doImport"${P.acct?'':' disabled'}>Import ${plural(fresh,'transaction')}</button>`:bal?`<button class="primary" data-act="impBal"${P.acct?'':' disabled'}>Update balance</button>`:'<button class="primary" disabled>Nothing new to import</button>'}<button data-act="cancelImp">Cancel</button></div></div>`;
   }else if(D){
     left=`<div class="card"><h2>Imported ${plural(D.added,'transaction')}</h2>
-      <p style="margin:0 0 10px">${D.bal?`${h(D.bal)} `:''}${D.dup?plural(D.dup,'repeat')+' skipped. ':''}${D.made?`Found ${plural(D.made,'regular recipient')} and saved them so future imports match automatically.`:''}</p>
+      <p style="margin:0 0 10px">${D.auto?`${plural(D.auto,'payment')} to or from you moved to Transfers. `:''}${D.bal?`${h(D.bal)} `:''}${D.dup?plural(D.dup,'repeat')+' skipped. ':''}${D.made?`Found ${plural(D.made,'regular recipient')} and saved them so future imports match automatically.`:''}</p>
       ${D.need?`<p class="banner" style="margin:0 0 12px">${plural(D.need,'recipient')} still need a category. Sorting the biggest ones makes your breakdown much more accurate.</p>`:''}
       <div class="row"><button class="primary" data-act="go" data-v="dash">See dashboard</button>${D.need?'<button data-act="needRec">Sort recipients</button>':''}<button class="ghost" data-act="impAgain">Import another file</button></div></div>`;
   }else{
@@ -1540,7 +1569,7 @@ function viewSet(){
       <div class="row"><button data-act="dlJson">${ic('dl')}Download full backup</button><button data-act="dlCsv">${ic('dl')}Download transactions (CSV)</button><button data-act="restore">${ic('imp')}Restore a backup</button></div></div>
     <div class="card"><h2>Transfers between your accounts</h2>
       <label class="field"><span>Your name on bank statements</span><input data-ch="selfNames" value="${h(selfNames())}" placeholder="e.g. Amey Vinay Sonawadekar" maxlength="120" autocomplete="name"></label>
-      <p class="hint" style="margin:6px 0 0">${S.settings.selfNames?'':selfNames()?'Taken from your Google account. Change it if your bank prints it differently. ':''}Used to spot money you move between your own accounts, so it isn’t counted as spending or income. Separate different spellings with commas.</p></div>
+      <p class="hint" style="margin:6px 0 0">Payments to or from this name are moved to Transfers automatically. Used to spot money you move between your own accounts, so it isn’t counted as spending or income. Separate different spellings with commas.</p></div>
     <div class="card"><h2>Delete everything</h2><p class="muted" style="margin:0 0 12px">Removes all transactions, recipients, notes and budgets from this device${fbMode&&syncUser?' and your account':''}.</p><div><button class="danger" data-act="wipe"${tx.length?'':' disabled'}>${ic('trash')}Delete all data</button></div></div>
   </div><div class="stack">
     <div class="card"><h2>App</h2>${standalone?'<p style="margin:0">Tally is installed and works offline.</p>':installEv?'<p style="margin:0 0 12px">Install Tally to open it from your Start menu, dock or home screen. It works offline.</p><div><button class="primary" data-act="install">Install app</button></div>':'<p class="muted" style="margin:0">To install, use the install icon at the right of the address bar in Chrome or Edge. On Android, open the ⋮ menu and choose “Add to Home screen”.</p>'}</div>
@@ -1698,6 +1727,7 @@ function saveTx(form,e){
   }
   const x=findTxn(id);if(!x){closeDrawer();return}
   const vm=vmap(),rid=ridOf(x,vm),oldName=nameOf(x,vm),oldM=x.d.slice(0,7);
+  const wasT=CATK[catOf(x,vm)]==='transfer';
   Object.assign(x,{d,a:amt,dir,note});
   if(all&&rid){
     let v=ensureVendor(rid);
@@ -1707,6 +1737,7 @@ function saveTx(form,e){
     if(name&&name!==oldName)x.vid=vendorFor(name).id;
     x.cat=cat;
   }
+  if(cat==='Transfer')delete x.nt;else if(wasT&&CATK[catOf(x,vm)]!=='transfer')x.nt=1;
   if(x.d.slice(0,7)!==oldM){S.months[oldM]=S.months[oldM].filter(y=>y.id!==x.id);(S.months[x.d.slice(0,7)]??=[]).push(x)}
   touchAll();closeDrawer();render();toast('Saved',UNDO);
 }
@@ -1890,7 +1921,8 @@ async function restoreFile(file){
 async function setTxCat(id,val){
   if(guard())return render();
   const vm=vmap(),t=findTxn(id);if(!t)return;
-  snapshot();t.cat=val;mark(['m'+t.d.slice(0,7)]);render();
+  const wasT=CATK[catOf(t,vm)]==='transfer';
+  snapshot();t.cat=val;if(val==='Transfer')delete t.nt;else if(wasT)t.nt=1;mark(['m'+t.d.slice(0,7)]);render();
   const rid=ridOf(t,vm),others=rid?allTxns().filter(x=>x.id!==t.id&&ridOf(x,vm)===rid).length:0,nm=nameOf(t,vm);
   toast(val?`Set to ${val}`:'Category set to automatic',val&&others?[...UNDO,{l:`Use for all ${others+1} from ${nm}`,f:()=>{snapshot();const v=ensureVendor(rid);setRecCat(v,val);touchAll();render();toast(`${v.name} is now ${val}`,UNDO)}}]:UNDO);
 }
@@ -1964,18 +1996,19 @@ const ACT={
   },
   trReview:()=>openTr(),
   trHide:()=>{V.trHide=true;render()},
+  nmHide:()=>{V.nmHide=true;render()},
   impAgain:()=>{V.impDone=null;V.imp=null;render()},
   doImport:()=>{
     const P=V.imp;if(!P||!canEdit())return;
     if(!P.acct)return toast('Pick the account first');
     const tx=C.buildTxns(P.rows,P.hd.hi,P.hd.map);if(!tx.length)return toast('Nothing to import');
-    snapshot();const imp='i'+Date.now().toString(36),r=addTxns(tx,imp);
+    snapshot();const imp='i'+Date.now().toString(36),r=addTxns(tx,imp),auto=autoMarkOwn(r.fresh);if(auto)touchAll();
     if(r.added){S.imports.push({id:imp,name:P.label,at:today(),acct:P.acct});mark(['meta'])}
     const b=C.closingBalance(P.rows,P.hd.hi,P.hd.map),bset=b&&setBalance(P.acct,b);V.lastAcct=P.acct;
     V.imp=null;V.sample=false;SAMPLE=null;rebuildCatk();
     const last=r.fresh.map(t=>t.d).sort().pop();if(last){V.month=last.slice(0,7);V.moved=true;V.pick=null}
-    V.impDone={added:r.added,dup:r.dup,made:r.made.length,need:uncatCount(),bal:bset?`${acctName(P.acct)} balance on ${fmtD(b.d)}: ${inr(b.v,1)}.`:''};render();
-    toast(r.added?`Imported ${plural(r.added,'transaction')}`:'Nothing new: all of these were already in Tally',r.added?UNDO:[]);
+    V.impDone={added:r.added,dup:r.dup,made:r.made.length,need:uncatCount(),auto,bal:bset?`${acctName(P.acct)} balance on ${fmtD(b.d)}: ${inr(b.v,1)}.`:''};render();
+    toast(r.added?`Imported ${plural(r.added,'transaction')}${auto?` · ${auto} moved to Transfers`:''}`:'Nothing new: all of these were already in Tally',r.added?UNDO:[]);
   },
   rmImp:async el=>{
     if(guard())return;const x=importsList().find(i=>i.id===el.dataset.v);if(!x)return;
@@ -2003,7 +2036,7 @@ const ACT={
 };
 const CH={
   trCount:()=>{const n=$$('#trf input[name=ids]:checked').length,b=$('#trGo');if(b)b.textContent=n?`Mark ${plural(n,'payment')} as transfers`:'Save: none of these are transfers'},
-  selfNames:el=>{if(guard())return render();S.settings.selfNames=el.value.replace(/\s+/g,' ').trim().slice(0,120);mark(['meta']);render();toast(S.settings.selfNames?'Name saved':'Name removed')},
+  selfNames:el=>saveSelfName(el.value),
   impAcct:async el=>{const P=V.imp;if(!P)return;let v=el.value;if(v==='__new')v=await newAccount();if(V.imp!==P)return;P.acct=v;if(v)V.lastAcct=v;render()},
   impSetAcct:async el=>{
     if(guard())return render();const id=el.dataset.v;let v=el.value;if(v==='__new')v=await newAccount();
@@ -2045,6 +2078,7 @@ const IN={
   ntq:el=>{clearTimeout(inT);inT=setTimeout(()=>{V.nt.q=el.value;render()},180)}
 };
 const SUB={
+  selfName:f=>saveSelfName(f.elements.v.value),
   trApply:f=>{
     if(guard())return;const box=$$('input[name=ids]',f),on=new Set(box.filter(i=>i.checked).map(i=>i.value));
     snapshot();let n=0;for(const i of box){const t=findTxn(i.value);if(!t)continue;if(on.has(t.id)){t.cat='Transfer';delete t.nt;n++}else t.nt=1}
