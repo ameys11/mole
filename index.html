@@ -322,6 +322,20 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
   .kpis strong{font-size:19px}.nav button{font-size:9.5px;letter-spacing:-.2px;padding:6px 1px}.seg button{padding:4px 9px}
   .period{gap:4px}.top{padding:8px}
 }
+
+/* iPhone: Safari zooms into any focused field smaller than 16px and does not zoom back out, so fields stay 16px on phones and touch screens */
+@media(max-width:760px),(pointer:coarse){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
+/* Drawer and dialogs follow the visible area (see fitVV), so Save and Cancel stay above the on-screen keyboard */
+.scrim{bottom:auto;top:var(--vvt,0px);height:var(--vvh,100%)}
+.mbox{max-height:100%;overflow:auto}
+@media(max-width:760px){
+  html.ovl,html.ovl body{overflow:hidden}
+  .dhead{padding:calc(10px + env(safe-area-inset-top)) 12px 10px 16px}.dhead .ghost{min-width:44px;min-height:44px;padding:0}
+  .dbody{padding:16px;overscroll-behavior:contain}
+  .dfoot{flex-wrap:wrap;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}.dfoot button{min-height:44px}
+  #modal{padding:max(16px,env(safe-area-inset-top)) 16px 16px}
+  .mbox .row{flex-wrap:wrap}.mbox .row button{min-height:44px}
+}
 </style></head><body>
 <div class="app">
   <aside class="side">
@@ -1493,6 +1507,7 @@ function renderFoot(){
 }
 function go(p){
   const a=PAGES.findIndex(x=>x[0]===V.page),b=PAGES.findIndex(x=>x[0]===p);
+  if(!navPop&&p!==V.page)try{history.pushState({tp:p},'')}catch(e){}
   V.page=p;if(p!=='imp')V.impDone=null;
   main.classList.remove('sl-l','sl-r');
   if(a>=0&&b>=0&&a!==b&&isSm()){void main.offsetWidth;main.classList.add(b>a?'sl-l':'sl-r')}
@@ -1520,11 +1535,17 @@ function jumpToData(){
 }
 
 /* ---------- drawer, dialogs, toast ---------- */
-function openDrawer(html){const d=$('#drawer');d.innerHTML=`<div class="dpanel" role="dialog" aria-modal="true">${html}</div>`;d.hidden=false;const f=d.querySelector('[autofocus]');if(f)f.focus()}
-function closeDrawer(){const d=$('#drawer');d.hidden=true;d.innerHTML=''}
+/* Back button and back swipe: an open drawer or dialog gets its own history entry, so Back closes it instead of leaving the app.
+   Closing it any other way (X, Cancel, Save, Esc, tapping outside) removes that entry again. See the popstate handler. */
+let backPending=false,navPop=false;
+const ovOpen=()=>!$('#modal').hidden||!$('#drawer').hidden;
+function ovPush(){document.documentElement.classList.add('ovl');if(!(history.state&&history.state.ov))try{history.pushState({tp:V.page,ov:1},'')}catch(e){}}
+function ovPop(){setTimeout(()=>{if(ovOpen())return;document.documentElement.classList.remove('ovl');if(history.state&&history.state.ov&&!backPending){backPending=true;history.back()}},0)}
+function openDrawer(html){const d=$('#drawer');d.innerHTML=`<div class="dpanel" role="dialog" aria-modal="true">${html}</div>`;d.hidden=false;ovPush();const f=d.querySelector('[autofocus]');if(f)f.focus()}
+function closeDrawer(){const d=$('#drawer');d.hidden=true;d.innerHTML='';ovPop()}
 let modalRes=null;
-function modalBox(html){return new Promise(res=>{const m=$('#modal');if(modalRes)modalRes(null);modalRes=res;m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true">${html}</div>`;m.hidden=false;const f=m.querySelector('[autofocus]')||m.querySelector('input,select,button');if(f){f.focus();if(f.select)f.select()}})}
-function closeModal(v){const m=$('#modal');m.hidden=true;m.innerHTML='';const r=modalRes;modalRes=null;if(r)r(v)}
+function modalBox(html){return new Promise(res=>{const m=$('#modal');if(modalRes)modalRes(null);modalRes=res;m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true">${html}</div>`;m.hidden=false;ovPush();const f=m.querySelector('[autofocus]')||m.querySelector('input,select,button');if(f){f.focus();if(f.select)f.select()}})}
+function closeModal(v){const m=$('#modal');m.hidden=true;m.innerHTML='';const r=modalRes;modalRes=null;if(r)r(v);ovPop()}
 const confirmBox=({title,text,ok='OK',danger=false})=>modalBox(`<h3>${h(title)}</h3><p>${text}</p><div class="row"><button data-act="mClose">Cancel</button><button class="${danger?'danger solid':'primary'}" data-act="mOk" autofocus>${h(ok)}</button></div>`);
 const promptBox=({title,label,value='',ok='Save'})=>modalBox(`<h3>${h(title)}</h3><form data-sub="mForm"><label class="field"><span>${h(label)}</span><input name="v" value="${h(value)}" required maxlength="60" autofocus></label><div class="row"><button type="button" data-act="mClose">Cancel</button><button class="primary">${h(ok)}</button></div></form>`);
 const selectBox=({title,text,options,ok='OK'})=>modalBox(`<h3>${h(title)}</h3>${text?`<p>${text}</p>`:''}<form data-sub="mForm"><select name="v" autofocus>${options.map(o=>`<option value="${h(o.v)}">${h(o.l)}</option>`).join('')}</select><div class="row"><button type="button" data-act="mClose">Cancel</button><button class="primary">${h(ok)}</button></div></form>`);
@@ -1938,7 +1959,24 @@ function initPWA(){
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;if(V.page==='set')render()});
   window.addEventListener('appinstalled',()=>{installEv=null;if(V.page==='set')render()});
 }
-render();initStore();initPWA();
+window.addEventListener('popstate',e=>{
+  const st=e.state||{};
+  if(backPending){backPending=false;if(ovOpen())ovPush();return}   // our own step back after closing a drawer or dialog
+  if(ovOpen()&&!st.ov){                                             // Back while a drawer or dialog is open: close it, stay on the page
+    if(!$('#modal').hidden)closeModal(null);else closeDrawer();
+    if(ovOpen())ovPush();else document.documentElement.classList.remove('ovl');
+    return;
+  }
+  if(st.ov&&!ovOpen())try{history.replaceState({tp:st.tp||V.page},'')}catch(x){}  // Forward onto an old drawer entry: treat it as the page
+  const p=st.tp||'dash';
+  if(p!==V.page&&PAGES.some(x=>x[0]===p)){navPop=true;try{go(p)}finally{navPop=false}}
+});
+/* Keep the drawer and dialogs inside the visible area: on phones the keyboard shrinks it, and iOS may scroll it */
+function fitVV(){const v=window.visualViewport,s=document.documentElement.style;if(!v)return;s.setProperty('--vvh',v.height+'px');s.setProperty('--vvt',v.offsetTop+'px')}
+if(window.visualViewport){visualViewport.addEventListener('resize',fitVV);visualViewport.addEventListener('scroll',fitVV)}
+fitVV();
+render();try{history.replaceState({tp:V.page},'')}catch(e){}
+initStore();initPWA();
 }
 </script>
 </body></html>
