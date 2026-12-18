@@ -568,7 +568,8 @@ function closingBalance(rows,hi,map){
   return{d:max,v:Math.round((newestFirst?same[0]:same[same.length-1]).v*100)/100};
 }
 
-/* Self-transfers: money moved between your own accounts or a fixed deposit. Suggestions only; you confirm them. */
+/* Self-transfers: money moved between your own accounts. Suggestions only; you confirm them.
+   (No fixed-deposit rule: on Amey's statements "TERM DEPOSIT ADJUSTMENT" credits are his salary.) */
 const nameWords=s=>String(s||'').toUpperCase().replace(/[^A-Z]+/g,' ').trim().split(' ').filter(w=>w.length>=2);
 const wordEq=(a,b)=>a===b||(Math.min(a.length,b.length)>=4&&(a.startsWith(b)||b.startsWith(a)));
 // Your name, e.g. "Amey Vinay Sonawadekar": your first name plus at least one more of your names must appear.
@@ -582,8 +583,7 @@ function selfMatch(text,selfNames){
   }
   return false;
 }
-const FD_RX=/TERM DEPOSIT|FIXED DEPOSIT|\bFD\b.*(CLOS|MATUR|PREMAT|BOOK)|\bTD\b.*(ADJ|CLOS|MATUR|BOOK)|SWEEP/i;
-// txns: [{id,d,a,dir,desc,key,name,acct,cat,nt,isTransfer}] → [{id,why:'name'|'pair'|'fd'}]
+// txns: [{id,d,a,dir,desc,key,name,acct,cat,nt,isTransfer}] → [{id,why:'name'|'pair'}]
 function findTransfers(txns,opts){
   opts=opts||{};const out=new Map();
   const c=(txns||[]).filter(t=>t&&!t.nt&&!t.isTransfer&&!t.cat);
@@ -595,7 +595,6 @@ function findTransfers(txns,opts){
   for(const o of c){if(o.dir!=='out'||!o.acct||o.a<100||out.has(o.id))continue;for(const i of ins[cents(o)]||[]){const g=Math.abs(day(o.d)-day(i.d));if(i.acct!==o.acct&&g<=2)cand.push([g,o,i])}}
   cand.sort((x,y)=>x[0]-y[0]);
   for(const[,o,i]of cand)if(!out.has(o.id)&&!out.has(i.id)){out.set(o.id,'pair');out.set(i.id,'pair')}
-  for(const t of c)if(!out.has(t.id)&&FD_RX.test([t.desc,t.key,t.name].join(' ')))out.set(t.id,'fd');
   return[...out].map(([id,why])=>({id,why}));
 }
 
@@ -787,7 +786,7 @@ function transferCands(){
 }
 function openTr(){
   const L=transferCands();if(!L.length)return toast('No possible transfers left');
-  const vm=vmap(),G=[['name','To or from you'],['pair','Between your accounts'],['fd','Fixed deposits']];
+  const vm=vmap(),G=[['name','To or from you'],['pair','Between your accounts']];
   openDrawer(`<div class="dhead"><h3>Transfers between your accounts</h3><button class="ghost" data-act="closeDrawer" aria-label="Close">${ic('x')}</button></div>
     <form id="trf" class="dbody" data-sub="trApply"><p class="hint" style="margin:0">Ticked payments become <b>Transfer</b>, which isn’t counted as spending or income. Untick any that aren’t yours and Tally won’t suggest them again.</p>
     ${G.map(([k,l])=>{const xs=L.filter(x=>x.why===k).sort((a,b)=>a.t.d<b.t.d?1:a.t.d>b.t.d?-1:0);return xs.length?`<div><h4 class="trh">${l} · ${xs.length}</h4>${xs.map(({t})=>{const an=acctName(acctOfTxn(t));return `<label class="trr"><input type="checkbox" name="ids" value="${h(t.id)}" data-ch="trCount" checked><span><b>${h(nameOf(t,vm))}</b><small>${h(fmtD(t.d))}${an?' · '+h(an):''}</small></span><em class="${t.dir}">${t.dir==='in'?'+':'−'}${inr(t.a,1)}</em></label>`}).join('')}</div>`:''}).join('')}
