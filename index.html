@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Tally 2.0</title>
+<title>Mole</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-rupee-192.png">
 <link rel="apple-touch-icon" href="icon-rupee-192.png">
@@ -354,7 +354,7 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
 </style></head><body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><i>₹</i>Tally<span>2.0</span></div>
+    <div class="brand"><i>₹</i>Mole</div>
     <nav class="nav" id="nav"></nav>
     <div class="foot"><svg class="i" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span id="footTxt">Your data stays on this device. Bank reference numbers are never stored.</span></div>
   </aside>
@@ -731,7 +731,7 @@ const allCats=()=>[...C.CATS,...data().settings.customCats];
 let CATK={};const rebuildCatk=()=>{CATK=Object.fromEntries(allCats().map(c=>[c.n,c.k]))};
 const vmap=()=>Object.fromEntries(data().vendors.map(v=>[v.id,v]));
 const GC={};const guess=t=>{const k=(t.key||'')+'|'+(t.desc||'');return GC[k]??=C.guessCat(t.key||'',t.desc||'')};
-/* Notes: your comment from the narration ("lunch"), or the note you typed in Tally.
+/* Notes: your comment from the narration ("lunch"), or the note you typed in Mole.
    Near-identical spellings are merged into the more common one ("unber" → "uber"). */
 const TG={};let CANON=null;
 const noteWords=s=>String(s||'').toLowerCase().replace(/[^a-z &]/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,3).join(' ');
@@ -816,7 +816,7 @@ function openTr(){
   const L=transferCands();if(!L.length)return toast('No possible transfers left');
   const vm=vmap(),G=[['name','To or from you'],['pair','Between your accounts']];
   openDrawer(`<div class="dhead"><h3>Transfers between your accounts</h3><button class="ghost" data-act="closeDrawer" aria-label="Close">${ic('x')}</button></div>
-    <form id="trf" class="dbody" data-sub="trApply"><p class="hint" style="margin:0">Ticked payments become <b>Transfer</b>, which isn’t counted as spending or income. Untick any that aren’t yours and Tally won’t suggest them again.</p>
+    <form id="trf" class="dbody" data-sub="trApply"><p class="hint" style="margin:0">Ticked payments become <b>Transfer</b>, which isn’t counted as spending or income. Untick any that aren’t yours and Mole won’t suggest them again.</p>
     ${G.map(([k,l])=>{const xs=L.filter(x=>x.why===k).sort((a,b)=>a.t.d<b.t.d?1:a.t.d>b.t.d?-1:0);return xs.length?`<div><h4 class="trh">${l} · ${xs.length}</h4>${xs.map(({t})=>{const an=acctName(acctOfTxn(t));return `<label class="trr"><input type="checkbox" name="ids" value="${h(t.id)}" data-ch="trCount" checked><span><b>${h(nameOf(t,vm))}</b><small>${h(fmtD(t.d))}${an?' · '+h(an):''}</small></span><em class="${t.dir}">${t.dir==='in'?'+':'−'}${inr(t.a,1)}</em></label>`}).join('')}</div>`:''}).join('')}
     </form>
     <div class="dfoot"><button data-act="closeDrawer">Cancel</button><button type="submit" form="trf" class="primary" id="trGo">Mark ${plural(L.length,'payment')} as transfers</button></div>`);
@@ -996,7 +996,7 @@ function initFirebase(){
   fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
   firebase.auth().onAuthStateChanged(u=>{if(u)startSync(u);else{syncUser=null;setSync('off')}});
   window.addEventListener('online',()=>{if(dbRef)pushPending()});
-  // Another Tally window on this device saved: pick up its S (and the base it wrote just before)
+  // Another Mole window on this device saved: pick up its S (and the base it wrote just before)
   window.addEventListener('storage',e=>{if(e.key!=='tally2'||dirty.size)return;const x=lsGet('tally2',null);if(x&&x.months){S=normS(x);base=lsGet('tally2-base',base);render()}});
   window.addEventListener('offline',()=>{if(dbRef)setSync('offline')});
   setInterval(()=>{if(dbRef&&lsGet('tally2-pending',[]).length)pushPending()},30000);
@@ -1004,8 +1004,8 @@ function initFirebase(){
 async function signIn(){
   try{await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())}
   catch(e){
-    console.warn('[Tally] sign-in failed',e&&e.code,e&&e.message);
-    if(e&&e.code==='auth/popup-blocked')toast('Allow pop-ups for Tally to sign in');
+    console.warn('[Mole] sign-in failed',e&&e.code,e&&e.message);
+    if(e&&e.code==='auth/popup-blocked')toast('Allow pop-ups for Mole to sign in');
     else if(!(e&&(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request')))toast(e&&e.code==='auth/network-request-failed'?'Could not sign in. Check your connection and try again.':`Could not sign in (${h(e&&e.code||'unknown error')}).`);
   }
 }
@@ -1217,8 +1217,8 @@ const isOn=(t,v)=>V.pick&&V.pick.t===t&&V.pick.v===v;
 /* ---------- pages ---------- */
 function viewWelcome(){
   return `<div class="welcome card">
-    <h2>Welcome to Tally</h2>
-    <p>See where your money goes. Import a statement from your bank and Tally sorts it into categories, spots your regular payments and reads the notes you add to UPI payments, like “lunch” or “petrol”.</p>
+    <h2>Welcome to Mole</h2>
+    <p>See where your money goes. Import a statement from your bank and Mole sorts it into categories, spots your regular payments and reads the notes you add to UPI payments, like “lunch” or “petrol”.</p>
     <div class="row"><button class="primary" data-act="go" data-v="imp">${ic('imp')}Import a statement</button><button data-act="addTx">${ic('plus')}Add an expense</button><button class="ghost" data-act="sample">Explore with sample data</button></div>
     <ul><li>${fbMode?'Your data stays on this device unless you sign in to sync across devices.':'Everything stays on this device. Nothing is uploaded anywhere.'}</li><li>Bank reference, card and account numbers are removed when you import.</li><li>Works offline and installs as an app on your computer or phone.</li></ul>
   </div>`;
@@ -1233,7 +1233,7 @@ function lineChart(st){
   const prevKey=yr?String(+st.key-1):shiftM(st.key,-1),pd=Array(n+1).fill(0);
   for(const t of periodTx(prevKey))if(isSpend(t,vm)){const b=yr?+t.d.slice(5,7):+t.d.slice(8);if(b>=1&&b<=n)pd[b]+=t.a}
   const pc=[0];for(let b=1;b<=n;b++)pc[b]=pc[b-1]+pd[b];const hasPrev=pc[n]>0;
-  // A year is measured from the first month with data, so a year you started using Tally in December isn't 'under budget' for Jan–Nov
+  // A year is measured from the first month with data, so a year you started using Mole in December isn't 'under budget' for Jan–Nov
   const s0=yr?Math.max(0,(st.first||1)-1):0;
   const bud=st.budget?(yr?st.budget*(n-s0):st.budget):0;
   const proj=st.cur&&end&&end<n?(yr?cum[end]/Math.max(1,end-s0)*(n-s0):Math.max(st.pace||0,cum[end])):0;
@@ -1322,7 +1322,7 @@ function viewDash(){
   const unc=st.cats['Uncategorised']||0;
   const trc=isSample()||V.trHide?[]:transferCands(),trSum=trc.reduce((s,x)=>s+x.t.a,0),askName=!isSample()&&!selfNames()&&!V.nmHide&&hasData();
   const banner=isSample()?`<div class="banner"><span>You’re exploring <b>sample data</b>. Nothing here is yours, and it disappears when you add your own.</span><button class="sm" data-act="exitSample">Exit sample</button></div>`
-    :askName?`<form class="banner nmb" data-sub="selfName"><span>Tally can leave out money you move between your own accounts. Your name as banks print it:</span><input name="v" value="${h(nameGuess())}" placeholder="e.g. Amey Vinay Sonawadekar" maxlength="120" autocomplete="name" required aria-label="Your name as banks print it"><button class="sm primary">Save</button><button type="button" class="sm ghost" data-act="nmHide">Not now</button></form>`
+    :askName?`<form class="banner nmb" data-sub="selfName"><span>Mole can leave out money you move between your own accounts. Your name as banks print it:</span><input name="v" value="${h(nameGuess())}" placeholder="e.g. Amey Vinay Sonawadekar" maxlength="120" autocomplete="name" required aria-label="Your name as banks print it"><button class="sm primary">Save</button><button type="button" class="sm ghost" data-act="nmHide">Not now</button></form>`
     :trc.length?`<div class="banner"><span>Found <b>${trc.length}</b> possible ${trc.length===1?'transfer':'transfers'} between your own accounts (<b>${inr(trSum)}</b>). Right now ${trc.length===1?'it counts':'they count'} as spending and income.${selfNames()?'':' Add your name in Settings to find more.'}</span><button class="sm" data-act="trReview">Review</button><button class="sm ghost" data-act="trHide">Not now</button></div>`
     :st.spend&&unc/st.spend>=0.15?`<div class="banner"><span><b>${inr(unc)}</b> (${Math.round(unc/st.spend*100)}%) of this ${yr?'year':'month'}’s spending has no category, so the breakdown below is incomplete.</span><button class="sm" data-act="needRec">Sort recipients</button></div>`:'';
   return `${banner}
@@ -1494,7 +1494,7 @@ function viewNotes(){
   return `<div class="card">
     <p class="muted" style="margin:0 0 14px">These are the comments you typed when paying, read from your statement. Similar spellings are merged (“unber” counts as “uber”). Set a category for a note and every payment with it follows, whoever you paid.</p>
     <div class="toolbar"><input type="search" id="ntq" data-in="ntq" placeholder="Search notes" value="${h(F.q)}" autocomplete="off">
-      <label class="check"><input type="checkbox" data-ch="noteNeed"${F.need?' checked':''}> Only ones Tally couldn’t place (${unset})</label></div>
+      <label class="check"><input type="checkbox" data-ch="noteNeed"${F.need?' checked':''}> Only ones Mole couldn’t place (${unset})</label></div>
     ${rows.length?`<table class="tbl ctbl"><thead><tr><th>Note</th><th class="amt">Payments</th><th class="amt">Spent</th><th>Category</th><th class="acts"></th></tr></thead><tbody>
     ${rows.map(r=>{const gs=noteGuess(r.n);return `<tr><td><b>${h(r.n)}</b><small>last ${h(fmtD(r.last))}</small></td><td class="amt" data-l="Payments">${r.c}</td><td class="amt" data-l="Spent">${inr(r.s)}</td>
       <td class="wide"><select data-ch="noteCat" data-v="${h(r.n)}" aria-label="Category for ${h(r.n)}">${catOptions(set.noteCats[r.n]||'',gs?'Auto · '+gs:'Not set (uses recipient)')}</select></td>
@@ -1523,8 +1523,8 @@ function viewImp(){
     const hdr=P.rows[P.hd.hi]||[],bal=C.closingBalance(P.rows,P.hd.hi,P.hd.map);
     const opt=k=>`<select data-ch="impMap" data-k="${k}"><option value="-1">Not in this file</option>${hdr.map((c,j)=>`<option value="${j}"${P.hd.map[k]===j?' selected':''}>${h(String(c===''||c==null?'Column '+(j+1):c).slice(0,30))}</option>`).join('')}</select>`;
     left=`<div class="card"><h2>Check before importing<span class="hint">${h(P.label)}</span></h2>
-      ${P.mapUI?'<p class="warn" style="margin:0 0 10px">Tally couldn’t find the column headings by itself. Pick the right columns below.</p>':''}
-      <p style="margin:0">${tx.length?`Found <b>${plural(tx.length,'transaction')}</b> from ${h(fmtD(ds[0]))} to ${h(fmtD(ds[ds.length-1]))}: ${out.length} out (${inr(out.reduce((s,t)=>s+t.a,0))}) and ${inn.length} in (${inr(inn.reduce((s,t)=>s+t.a,0))}).${dup?` <b>${dup}</b> ${dup===1?'is':'are'} already in Tally and will be skipped.`:''}`:'<b>No transactions found</b> with these columns. Adjust them below.'}</p>
+      ${P.mapUI?'<p class="warn" style="margin:0 0 10px">Mole couldn’t find the column headings by itself. Pick the right columns below.</p>':''}
+      <p style="margin:0">${tx.length?`Found <b>${plural(tx.length,'transaction')}</b> from ${h(fmtD(ds[0]))} to ${h(fmtD(ds[ds.length-1]))}: ${out.length} out (${inr(out.reduce((s,t)=>s+t.a,0))}) and ${inn.length} in (${inr(inn.reduce((s,t)=>s+t.a,0))}).${dup?` <b>${dup}</b> ${dup===1?'is':'are'} already in Mole and will be skipped.`:''}`:'<b>No transactions found</b> with these columns. Adjust them below.'}</p>
       <label class="field" style="margin-top:12px"><span>Which account is this statement from?</span>${acctSelect('data-ch="impAcct"',P.acct,'Pick an account')}</label>
       ${bal?`<p class="hint" style="margin:6px 0 0">Balance on ${h(fmtD(bal.d))}: <b>${inr(bal.v,1)}</b></p>`:''}
       <details${P.mapUI||!tx.length?' open':''} style="margin-top:10px"><summary class="link" style="cursor:pointer">Columns used</summary>
@@ -1546,7 +1546,7 @@ function viewImp(){
     <div class="card"><h2>Tips</h2><ul class="muted" style="margin:0;padding-left:18px;display:grid;gap:6px">
       <li>Works with HDFC, SBI, ICICI, Axis, Kotak and most banks: any file with a date, a description and debit/credit or amount columns.</li>
       <li>PDF statements work if they’re downloaded from net banking. Scanned or password-protected PDFs can’t be read; use the Excel or CSV version for those.</li>
-      <li>Overlapping statements are safe. Payments already in Tally are skipped.</li>
+      <li>Overlapping statements are safe. Payments already in Mole are skipped.</li>
       <li>Some banks limit a download to a few months. Import each file and they join up.</li></ul></div></div>
     ${accounts().length?`<div class="card" id="accts"><h2>Your bank accounts<span class="hint">From the newest statement of each</span></h2><table class="tbl"><tbody>${accounts().map(a=>`<tr style="cursor:default"><td><b>${h(a.name)}</b><small>${a.balD?'as of '+h(fmtD(a.balD)):'No balance yet: import a statement with a balance column'}</small></td><td class="amt">${a.balD?inr(a.bal,1):'—'}</td><td class="acts"><button class="sm" data-act="acRen" data-v="${h(a.id)}">Rename</button></td></tr>`).join('')}</tbody></table></div>`:''}
     <div class="card"><h2>Import history<span class="hint">${manual?plural(manual,'transaction')+' added by hand':''}</span></h2>
@@ -1565,19 +1565,19 @@ function viewSet(){
       <span class="muted">Saved recipients</span><b>${S.vendors.length}</b>
       ${fbMode&&syncUser?`<span class="muted">Sync</span><b>${h(SYNC_TXT[syncState]||SYNC_TXT.connecting)}</b>`:''}<span class="muted">Stored</span><b>${fbMode&&syncUser?'In your account (synced)':dbRef?'In your Claude account':'In this browser, on this device'}${size?` · ${Math.max(1,Math.round(size/1024)).toLocaleString('en-IN')} KB`:''}</b></div>
       <p class="hint" style="margin:12px 0 0">${fbMode?'Sign in on each device to keep them in sync.':'Each browser and phone keeps its own copy. To move your data to another device, download a full backup here and restore it there.'}</p>${fbMode?`<div class="row" style="margin-top:12px">${syncUser?`<span class="muted">${h(syncUser.email)}</span><button class="sm" data-act="signOut">Sign out</button>`:'<button class="primary" data-act="signIn">Sign in to sync</button>'}</div>`:''}</div>
-    <div class="card"><h2>Backup</h2><p class="muted" style="margin:0 0 12px">Clearing your browser’s site data deletes everything Tally stores. Download a backup now and then.</p>
+    <div class="card"><h2>Backup</h2><p class="muted" style="margin:0 0 12px">Clearing your browser’s site data deletes everything Mole stores. Download a backup now and then.</p>
       <div class="row"><button data-act="dlJson">${ic('dl')}Download full backup</button><button data-act="dlCsv">${ic('dl')}Download transactions (CSV)</button><button data-act="restore">${ic('imp')}Restore a backup</button></div></div>
     <div class="card"><h2>Transfers between your accounts</h2>
       <label class="field"><span>Your name on bank statements</span><input data-ch="selfNames" value="${h(selfNames())}" placeholder="e.g. Amey Vinay Sonawadekar" maxlength="120" autocomplete="name"></label>
       <p class="hint" style="margin:6px 0 0">Payments to or from this name are moved to Transfers automatically. Used to spot money you move between your own accounts, so it isn’t counted as spending or income. Separate different spellings with commas.</p></div>
     <div class="card"><h2>Delete everything</h2><p class="muted" style="margin:0 0 12px">Removes all transactions, recipients, notes and budgets from this device${fbMode&&syncUser?' and your account':''}.</p><div><button class="danger" data-act="wipe"${tx.length?'':' disabled'}>${ic('trash')}Delete all data</button></div></div>
   </div><div class="stack">
-    <div class="card"><h2>App</h2>${standalone?'<p style="margin:0">Tally is installed and works offline.</p>':installEv?'<p style="margin:0 0 12px">Install Tally to open it from your Start menu, dock or home screen. It works offline.</p><div><button class="primary" data-act="install">Install app</button></div>':'<p class="muted" style="margin:0">To install, use the install icon at the right of the address bar in Chrome or Edge. On Android, open the ⋮ menu and choose “Add to Home screen”.</p>'}</div>
+    <div class="card"><h2>App</h2>${standalone?'<p style="margin:0">Mole is installed and works offline.</p>':installEv?'<p style="margin:0 0 12px">Install Mole to open it from your Start menu, dock or home screen. It works offline.</p><div><button class="primary" data-act="install">Install app</button></div>':'<p class="muted" style="margin:0">To install, use the install icon at the right of the address bar in Chrome or Edge. On Android, open the ⋮ menu and choose “Add to Home screen”.</p>'}</div>
     <div class="card"><h2>Privacy</h2><ul class="muted" style="margin:0;padding-left:18px;display:grid;gap:6px">
-      <li>${fbMode&&syncUser?'Your statements are read inside this browser. Only the cleaned transactions are saved to your account.':'Tally has no server. Your statements are read inside this browser and never uploaded.'}</li>
+      <li>${fbMode&&syncUser?'Your statements are read inside this browser. Only the cleaned transactions are saved to your account.':'Mole has no server. Your statements are read inside this browser and never uploaded.'}</li>
       <li>UPI reference numbers, UTRs, card and account numbers are removed on import. Each transaction gets a random reference instead.</li>
       <li>A short one-way code of each original line is kept, only to recognise a statement you import twice.</li>
-      <li>Anyone who can use this browser profile can open Tally, so lock your computer or phone.</li></ul></div>
+      <li>Anyone who can use this browser profile can open Mole, so lock your computer or phone.</li></ul></div>
     <div class="card"><h2>How categories are chosen</h2><ol class="muted" style="margin:0;padding-left:18px;display:grid;gap:6px">
       <li>A category you set on the payment itself.</li><li>The category of its note (from Notes), or a guess from the note, like “lunch” → Food & dining.</li>
       <li>The recipient’s category (from Recipients).</li><li>A guess from the bank’s description, like Swiggy → Food & dining.</li></ol></div>
@@ -1604,7 +1604,7 @@ function render(){
   const n=uncatCount(),page=PAGES.find(p=>p[0]===V.page)||PAGES[0];
   $('#nav').innerHTML=PAGES.map(([id,l,s])=>`<button data-act="go" data-v="${id}" class="${V.page===id?'on':''}"${V.page===id?' aria-current="page"':''}>${ic(id)}<span class="f">${l}</span><span class="s">${s}</span>${id==='rec'&&n?`<span class="badge" title="${n} without a category">${n>99?'99+':n}</span>`:''}</button>`).join('');
   placeNavInd();
-  $('#ptitle').textContent=page[1];document.title=page[1]+' · Tally';
+  $('#ptitle').textContent=page[1];document.title=page[1]+' · Mole';
   const showP=PERIOD_PAGES.has(V.page)&&(hasData()||isSample())&&!(V.page==='tx'&&V.tx.allTime);
   $('#period').hidden=!showP;$('.top').classList.toggle('hasp',showP);
   if(showP){$$('#period [data-act="per"]').forEach(b=>b.classList.toggle('on',b.dataset.v===V.period));$('#psel').innerHTML=periodOptions()}
@@ -1706,7 +1706,7 @@ function openTx(id){
       <label class="field"><span>Category</span><select name="cat">${catOptions(t.cat,isNew?'Automatic':'Automatic · '+auto)}</select></label>
       <label class="field"><span>Note</span><input name="note" value="${h(t.note||'')}" placeholder="e.g. lunch, petrol" maxlength="60"></label>
       ${others?`<label class="check"><input type="checkbox" name="all" value="1"> Use this name and category for all ${others+1} payments to ${h(name)}, and for future imports</label>`:''}
-      ${t0&&(t0.desc||t0.ref)?`<div class="raw">${t0.desc?'From your statement: '+h(t0.desc):''}${t0.ref?`${t0.desc?'<br>':''}Tally reference ${h(t0.ref)} (random, not your bank’s)`:''}</div>`:''}
+      ${t0&&(t0.desc||t0.ref)?`<div class="raw">${t0.desc?'From your statement: '+h(t0.desc):''}${t0.ref?`${t0.desc?'<br>':''}Mole reference ${h(t0.ref)} (random, not your bank’s)`:''}</div>`:''}
     </form>
     <div class="dfoot">${isNew?'':`<button class="danger" data-act="delTx" data-id="${h(t0.id)}">${ic('trash')}Delete</button>`}<button class="${isNew?'':'ghost'}" style="${isNew?'':'margin-left:auto'}" data-act="closeDrawer">Cancel</button>${isNew?'<button type="submit" form="txf" name="again" value="1">Save and add another</button>':''}<button type="submit" form="txf" class="primary">Save</button></div>`);
 }
@@ -1906,13 +1906,13 @@ async function download(name,text,type){
 const stamp=()=>today();
 function csvText(){
   const vm=vmap(),q=x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"';
-  return '﻿'+['Date,Type,Amount,Recipient,Category,Note,Description,Tally reference',...allTxns().sort(byDate).map(t=>[t.d,t.dir==='in'?'In':'Out',t.a,nameOf(t,vm),catOf(t,vm),tagOf(t),t.desc,t.ref].map(q).join(','))].join('\r\n');
+  return '﻿'+['Date,Type,Amount,Recipient,Category,Note,Description,Mole reference',...allTxns().sort(byDate).map(t=>[t.d,t.dir==='in'?'In':'Out',t.a,nameOf(t,vm),catOf(t,vm),tagOf(t),t.desc,t.ref].map(q).join(','))].join('\r\n');
 }
 async function restoreFile(file){
-  let x;try{x=JSON.parse(await file.text())}catch(e){return toast('That isn’t a Tally backup file')}
-  if(!x||typeof x.months!=='object'||!Object.values(x.months).every(Array.isArray))return toast('That isn’t a Tally backup file');
+  let x;try{x=JSON.parse(await file.text())}catch(e){return toast('That isn’t a Mole backup file')}
+  if(!x||typeof x.months!=='object'||!Object.values(x.months).every(Array.isArray))return toast('That isn’t a Mole backup file');
   const n=Object.values(x.months).flat().filter(t=>t&&t.d&&t.a).length,cur=allTxns().length;
-  const ok=await confirmBox({title:'Restore this backup?',text:`It has <b>${plural(n,'transaction')}</b>.${cur?` It replaces the ${plural(cur,'transaction')} in Tally now.`:''}`,ok:'Restore'});
+  const ok=await confirmBox({title:'Restore this backup?',text:`It has <b>${plural(n,'transaction')}</b>.${cur?` It replaces the ${plural(cur,'transaction')} in Mole now.`:''}`,ok:'Restore'});
   if(!ok)return;
   snapshot();replaceAll(x);V.sample=false;V.moved=false;V.month=today().slice(0,7);jumpToData();V.pick=null;go('dash');toast('Backup restored',UNDO);
 }
@@ -1987,7 +1987,7 @@ const ACT={
   impBal:()=>{
     const P=V.imp;if(!P||guard())return;if(!P.acct)return toast('Pick the account first');
     const b=C.closingBalance(P.rows,P.hd.hi,P.hd.map);if(!b)return;V.lastAcct=P.acct;
-    if(!setBalance(P.acct,b)){const a=accounts().find(x=>x.id===P.acct);return toast(`Tally already has a newer balance for ${a.name} (${fmtD(a.balD)})`)}
+    if(!setBalance(P.acct,b)){const a=accounts().find(x=>x.id===P.acct);return toast(`Mole already has a newer balance for ${a.name} (${fmtD(a.balD)})`)}
     V.imp=null;render();toast(`${acctName(P.acct)} balance updated: ${inr(b.v,1)} on ${fmtD(b.d)}`);
   },
   acRen:async el=>{
@@ -2008,15 +2008,15 @@ const ACT={
     V.imp=null;V.sample=false;SAMPLE=null;rebuildCatk();
     const last=r.fresh.map(t=>t.d).sort().pop();if(last){V.month=last.slice(0,7);V.moved=true;V.pick=null}
     V.impDone={added:r.added,dup:r.dup,made:r.made.length,need:uncatCount(),auto,bal:bset?`${acctName(P.acct)} balance on ${fmtD(b.d)}: ${inr(b.v,1)}.`:''};render();
-    toast(r.added?`Imported ${plural(r.added,'transaction')}${auto?` · ${auto} moved to Transfers`:''}`:'Nothing new: all of these were already in Tally',r.added?UNDO:[]);
+    toast(r.added?`Imported ${plural(r.added,'transaction')}${auto?` · ${auto} moved to Transfers`:''}`:'Nothing new: all of these were already in Mole',r.added?UNDO:[]);
   },
   rmImp:async el=>{
     if(guard())return;const x=importsList().find(i=>i.id===el.dataset.v);if(!x)return;
     if(!await confirmBox({title:'Remove this import?',text:`This deletes the <b>${plural(x.n,'transaction')}</b> that came from ${h(x.name)} (${h(fmtD(x.from))} – ${h(fmtD(x.to))}). Edits you made to them are lost too.`,ok:'Remove',danger:true}))return;
     snapshot();for(const k in S.months)S.months[k]=S.months[k].filter(t=>t.imp!==x.id);S.imports=S.imports.filter(i=>i.id!==x.id);touchAll();render();toast(`Removed ${plural(x.n,'transaction')}`,UNDO);
   },
-  dlCsv:()=>{if(!hasData())return toast('Nothing to download yet');download(`tally-transactions-${stamp()}.csv`,csvText(),'text/csv')},
-  dlJson:()=>{if(!hasData())return toast('Nothing to back up yet');download(`tally-backup-${stamp()}.json`,JSON.stringify(S),'application/json')},
+  dlCsv:()=>{if(!hasData())return toast('Nothing to download yet');download(`mole-transactions-${stamp()}.csv`,csvText(),'text/csv')},
+  dlJson:()=>{if(!hasData())return toast('Nothing to back up yet');download(`mole-backup-${stamp()}.json`,JSON.stringify(S),'application/json')},
   restore:()=>$('#fiBackup').click(),
   signIn:()=>signIn(),
   more:el=>{const k=el.dataset.v;V.more[k]=!V.more[k];render()},
@@ -2027,7 +2027,7 @@ const ACT={
     if(!await confirmBox({title:'Delete all data?',text:`This removes <b>${plural(n,'transaction')}</b>, your recipients, notes and budgets from this device${fbMode&&syncUser?' and your account (so from all your devices)':''}. If you might want them back, download a backup first.`,ok:'Delete everything',danger:true}))return;
     snapshot();replaceAll(blankS());V.pick=null;go('dash');toast('All data deleted',UNDO);
   },
-  install:async()=>{if(!installEv)return;installEv.prompt();const r=await installEv.userChoice;installEv=null;render();if(r.outcome==='accepted')toast('Installed. Open Tally from your Start menu or home screen.')},
+  install:async()=>{if(!installEv)return;installEv.prompt();const r=await installEv.userChoice;installEv=null;render();if(r.outcome==='accepted')toast('Installed. Open Mole from your Start menu or home screen.')},
   sample:()=>{V.sample=true;SAMPLE=null;V.period='month';V.month=today().slice(0,7);V.pick=null;go('dash')},
   exitSample:()=>{V.sample=false;SAMPLE=null;render()},
   closeDrawer:()=>closeDrawer(),
@@ -2082,7 +2082,7 @@ const SUB={
   trApply:f=>{
     if(guard())return;const box=$$('input[name=ids]',f),on=new Set(box.filter(i=>i.checked).map(i=>i.value));
     snapshot();let n=0;for(const i of box){const t=findTxn(i.value);if(!t)continue;if(on.has(t.id)){t.cat='Transfer';delete t.nt;n++}else t.nt=1}
-    touchAll();closeDrawer();render();toast(n?`Marked ${plural(n,'payment')} as transfers`:'Saved. Tally won’t suggest these again',UNDO);
+    touchAll();closeDrawer();render();toast(n?`Marked ${plural(n,'payment')} as transfers`:'Saved. Mole won’t suggest these again',UNDO);
   },
   saveTx:(f,e)=>saveTx(f,e),
   mForm:f=>closeModal(f.elements.v.value),

@@ -1,7 +1,7 @@
-// Offline support for Tally. Keeps a copy of the app files so it opens without internet.
+// Offline support for Mole. Keeps a copy of the app files so it opens without internet.
 // Your transactions are not stored here: they live in the browser's local storage.
 // When you change any file, bump VERSION so installed copies pick up the update.
-const VERSION = 'tally-v8';
+const VERSION = 'mole-v9';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-rupee-192.png', './icon-rupee-512.png', './xlsx.full.min.js',
   './sync.js', './firebase-config.js', './vendor/firebase-app-compat.js', './vendor/firebase-auth-compat.js', './vendor/firebase-firestore-compat.js'];
 
