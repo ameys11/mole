@@ -561,6 +561,7 @@ function parseDate(v,dmFirst=true){
   else return null;
   y=+y;if(y<100)y+=2000;mo=+mo;d=+d;
   if(!(mo>=1&&mo<=12&&d>=1&&d<=31&&y>1990&&y<2100))return null;
+  if(new Date(Date.UTC(y,mo-1,d)).getUTCDate()!==d)return null;
   return y+'-'+pad(mo)+'-'+pad(d);
 }
 
@@ -784,7 +785,15 @@ function sample(today){
   return T.map((t,i)=>({id:'s'+i,...t,desc:scrub(t.desc),key:extractRecipient(t.desc),h:hash32(norm(t.desc)),ref:newRef()}));
 }
 
-return{parseCSV,findHeader,parseAmt,parseDate,extractRecipient,guessCat,buildTxns,sample,CATS,title,fp,ymd,pad,classify,scrub,hash32,norm,newRef,noteFromDesc,closingBalance,selfMatch,findTransfers,guessSelfName};
+// Split incoming rows into fresh and dup: per fingerprint, only as many as exceed the count already held are fresh (file order).
+function dedupe(existingFps,incoming,fpFn){const n=new Map();for(const f of existingFps)n.set(f,(n.get(f)||0)+1);const fresh=[],dup=[];for(const x of incoming){const f=fpFn(x),c=n.get(f)||0;if(c>0){n.set(f,c-1);dup.push(x)}else fresh.push(x)}return{fresh,dup}}
+
+function importFp(t){return t.f0||fp(t.orig?{...t,a:t.orig}:t)}
+const cleanTxns=months=>{const out={};let dropped=0;
+  for(const k of Object.keys(months||{})){const a=months[k];if(!Array.isArray(a))continue;
+    for(const t of a){if(t&&typeof t.id==='string'&&typeof t.d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(t.d)&&typeof t.a==='number'&&isFinite(t.a)&&t.a>0&&(t.dir==='in'||t.dir==='out'))(out[t.d.slice(0,7)]||(out[t.d.slice(0,7)]=[])).push(t);else dropped++}}
+  return{months:out,dropped}};
+return{cleanTxns,importFp,dedupe,parseCSV,findHeader,parseAmt,parseDate,extractRecipient,guessCat,buildTxns,sample,CATS,title,fp,ymd,pad,classify,scrub,hash32,norm,newRef,noteFromDesc,closingBalance,selfMatch,findTransfers,guessSelfName};
 })();
 </script>
 <script>{
@@ -1158,20 +1167,20 @@ function migrate(){
   }
   if(changed)touchAll();
 }
-const fpOf=t=>C.fp(t.orig?{...t,a:t.orig}:t);
+const fpOf=C.importFp;
 function addTxns(list,impId){
   const seen=new Map(allTxns().map(t=>[fpOf(t),t]));let added=0,dup=0;const fresh=[],filled=[];
-  for(const r of list){
+  const all=list.map(r=>{
     const t={id:'t'+uid8(),ref:C.newRef(),d:r.d,a:r.a,...(r.orig?{orig:r.orig}:{}),dir:r.dir,desc:C.scrub(r.desc),h:r.h||'',key:r.key||C.extractRecipient(r.desc),vid:r.vid||'',cat:r.cat||'',note:r.note||''};
-    if(impId)t.imp=impId;
+    if(impId){t.imp=impId;t.f0=C.fp(t)}
     if(Array.isArray(r.rc))t.rc=r.rc.slice(0,6);
-    // Only imports are checked for repeats; two hand-added ₹20 teas on one day are both real.
-    // A repeat that predates transaction-number codes gets them now (re-importing a statement fills them in).
-    const f=C.fp(t),old=seen.get(f);
-    if(impId&&old){dup++;if(!old.rc&&t.rc){old.rc=t.rc;if(t.rc.length)filled.push(old)}continue}
-    seen.set(f,t);
-    (S.months[t.d.slice(0,7)]??=[]).push(t);fresh.push(t);added++;
-  }
+    return t;
+  });
+  // Only imports are checked for repeats; two hand-added ₹20 teas on one day are both real, and so are two identical rows in one statement.
+  // A repeat that predates transaction-number codes gets them now (re-importing a statement fills them in).
+  const sp=impId?C.dedupe(allTxns().map(fpOf),all,C.fp):{fresh:all,dup:[]};
+  for(const t of sp.dup){dup++;const old=seen.get(C.fp(t));if(old&&!old.rc&&t.rc){old.rc=t.rc;if(t.rc.length)filled.push(old)}}
+  for(const t of sp.fresh){(S.months[t.d.slice(0,7)]??=[]).push(t);fresh.push(t);added++}
   const made=autoVendors(allTxns(),S.vendors);
   touchAll();SAMPLE=null;
   return{added,dup,made,fresh,filled,touched:fresh.concat(filled)};
@@ -1236,19 +1245,6 @@ function stats(){
     prevToDate,prevTotal,prevCats,prevCatsToDate,hasPrev,budget,count:spendTx.length,vm,
     perMonth:act.length?spend/act.length:0,
     pace:!yr&&cur&&last?spend+baseAvg*(nB-last):spend};
-}
-function recurring(m){
-  const vm=vmap(),seen={};
-  for(let i=0;i<4;i++){const mk=shiftM(m,-i);for(const t of monthTx(mk))if(t.dir==='out'&&t.vid){(seen[t.vid]??={months:new Set(),amts:[],days:[]}).months.add(mk);seen[t.vid].amts.push(t.a);seen[t.vid].days.push(+t.d.slice(8))}}
-  const out=[];
-  for(const[vid,x]of Object.entries(seen)){
-    if(!vm[vid])continue;
-    const per=x.amts.length/x.months.size;
-    const a=[...x.amts].sort((p,q)=>p-q),med=a[Math.floor(a.length/2)];
-    const steady=a.every(v=>Math.abs(v-med)<=med*0.15);
-    if(x.months.size>=2&&per<=1.5&&steady)out.push({n:vm[vid].name,a:med});
-  }
-  return out.sort((p,q)=>q.a-p.a);
 }
 /* Regular payments (rent, SIPs, subscriptions): the same recipient in 3+ of the last 6 months at a steady amount */
 function regulars(){
@@ -1338,7 +1334,7 @@ function insights(st){
   if(st.wkAvg&&st.weAvg){const r=st.weAvg/st.wkAvg,x=st.spikes.length?', not counting heavy days':'';
     if(r>1.25)add('info',`Weekends cost ${r.toFixed(1)}× a weekday`,`${inr(st.weAvg)} per weekend day against ${inr(st.wkAvg)} on weekdays${x}.`);
     else if(r<0.8)add('info','Weekdays cost more than weekends',`${inr(st.wkAvg)} per weekday against ${inr(st.weAvg)} on weekends${x}.`)}
-  const rec=recurring(yr?(st.last?st.key+'-'+C.pad(st.last):V.month):st.key);
+  const rec=st.cur&&!isSample()?regulars():[];
   if(rec.length){const tot=rec.reduce((s,r)=>s+r.a,0);
     add('info',`${inr(tot)} a month goes to regular payments`,rec.slice(0,4).map(r=>`${h(r.n)} ${inr(r.a)}`).join(', ')+(rec.length>4?` and ${rec.length-4} more`:'')+'.',pk('vend',rec[0].n))}
   const tv=Object.values(st.vend).sort((a,b)=>b.c-a.c)[0];
@@ -1512,7 +1508,7 @@ function viewDash(){
     <section class="card d-det">
       <h2><span>${h(det.title)}</span><button class="link" data-act="openPick">${V.pick.t==='month'?'Open month':'See all'} →</button></h2>
       <div class="dsum">${V.pick.t==='kept'?`<span>${inr(st.income)} in − ${inr(st.spend)} spent = <b>${inr(kept)}</b> kept</span>${st.saved?`<span>${inr(st.saved)} of it invested</span>`:''}`:V.pick.t==='income'?`<span><b>${inr(dl.filter(t=>t.dir==='in').reduce((s,t)=>s+t.a,0))}</b> received</span><span>${plural(dl.length,'payment')}</span>`:`<span><b>${inr(dSum)}</b> spent</span><span>${plural(dOut.length,'payment')}</span>${dOut.length>1?`<span>avg ${inr(dSum/dOut.length)}</span>`:''}${dNote?`<span>${dNote}</span>`:''}`}</div>
-      <div class="body${V.more.det?'':' clip'}" data-keep="det">${dl.length?`<ul class="dl">${dl.slice(0,200).map(t=>{const g=tagOf(t);return `<li class="${t.dir}" data-act="editTx" data-id="${h(t.id)}"><span>${h(nameOf(t,vm))}${g?`<span class="tag">${h(g)}</span>`:''}<small>${showDate?h(dayLabel(t.d))+' · ':''}${h(catOf(t,vm))}</small></span><b>${t.dir==='in'?'+':''}${inr(t.a,1)}</b></li>`}).join('')}</ul>${dl.length>200?`<p class="hint">Showing 200 of ${dl.length}. <button class="link" data-act="openPick">See all</button></p>`:''}`:'<p class="empty">No payments here.</p>'}</div>${dl.length>8?`<button class="link more only-sm" data-act="more" data-v="det">${V.more.det?'Show less':'Show all'}</button>`:''}
+      <div class="body${V.more.det?'':' clip'}" data-keep="det">${dl.length?`<ul class="dl">${dl.slice(0,200).map(t=>{const g=tagOf(t);return `<li class="${t.dir}" data-act="editTx" data-id="${h(t.id)}" tabindex="0" role="button"><span>${h(nameOf(t,vm))}${g?`<span class="tag">${h(g)}</span>`:''}<small>${showDate?h(dayLabel(t.d))+' · ':''}${h(catOf(t,vm))}</small></span><b>${t.dir==='in'?'+':''}${inr(t.a,1)}</b></li>`}).join('')}</ul>${dl.length>200?`<p class="hint">Showing 200 of ${dl.length}. <button class="link" data-act="openPick">See all</button></p>`:''}`:'<p class="empty">No payments here.</p>'}</div>${dl.length>8?`<button class="link more only-sm" data-act="more" data-v="det">${V.more.det?'Show less':'Show all'}</button>`:''}
     </section>
     <section class="card d-notes">
       <h2>Your notes<span class="hint">${plural(st.tagged,'noted payment')}</span></h2>
@@ -1703,9 +1699,9 @@ function viewImp(){
   const P=V.imp,D=V.impDone,list=importsList(),manual=allTxns().filter(t=>!t.imp).length;
   let left='';
   if(P){
-    const tx=C.buildTxns(P.rows,P.hd.hi,P.hd.map),seen=new Map(allTxns().map(t=>[fpOf(t),t])),dup=tx.filter(t=>seen.has(C.fp(t))).length,
-      fill=tx.filter(t=>{const o=seen.get(C.fp(t));return o&&!o.rc&&t.rc&&t.rc.length}).length;
-    const out=tx.filter(t=>t.dir==='out'),inn=tx.filter(t=>t.dir==='in'),ds=tx.map(t=>t.d).sort(),fresh=tx.length-dup;
+    const tx=C.buildTxns(P.rows,P.hd.hi,P.hd.map),seen=new Map(allTxns().map(t=>[fpOf(t),t])),sp=C.dedupe(allTxns().map(fpOf),tx,C.fp),dup=sp.dup.length,
+      fill=sp.dup.filter(t=>{const o=seen.get(C.fp(t));return o&&!o.rc&&t.rc&&t.rc.length}).length;
+    const out=tx.filter(t=>t.dir==='out'),inn=tx.filter(t=>t.dir==='in'),ds=tx.map(t=>t.d).sort(),fresh=sp.fresh.length;
     const hdr=P.rows[P.hd.hi]||[],bal=C.closingBalance(P.rows,P.hd.hi,P.hd.map);
     const opt=k=>`<select data-ch="impMap" data-k="${k}"><option value="-1">Not in this file</option>${hdr.map((c,j)=>`<option value="${j}"${P.hd.map[k]===j?' selected':''}>${h(String(c===''||c==null?'Column '+(j+1):c).slice(0,30))}</option>`).join('')}</select>`;
     left=`<div class="card"><h2>Check before importing<span class="hint">${h(P.label)}</span></h2>
@@ -1908,12 +1904,12 @@ function openTx(id){
 }
 function saveTx(form,e){
   const f=new FormData(form),id=form.dataset.id,a=C.parseAmt(f.get('a'));
-  if(!a||!a.v)return toast('Enter an amount');
+  if(!a||!Math.round(Math.abs(a.v)*100))return toast('Enter an amount');
   const d=f.get('d');if(!d)return toast('Pick a date');
   if(!canEdit())return;
   snapshot();
   const name=String(f.get('who')||'').trim(),cat=f.get('cat')||'',note=String(f.get('note')||'').trim(),dir=f.get('dir')||'out',full=Math.round(Math.abs(a.v)*100)/100,all=f.get('all')==='1';
-  const sh=C.parseAmt(f.get('share')||''),share=sh&&sh.v?Math.round(Math.abs(sh.v)*100)/100:0;
+  const sh=C.parseAmt(f.get('share')||''),share=sh&&sh.v?Math.round(Math.abs(sh.v)*100)/100||0:0;
   if(share&&share>=full)return toast('Your share should be less than the full amount');
   const amt=share||full,orig=share?full:0;
   const byName=n=>S.vendors.find(v=>v.name.toLowerCase()===n.toLowerCase());
@@ -1928,6 +1924,7 @@ function saveTx(form,e){
   const x=findTxn(id);if(!x){closeDrawer();return}
   const vm=vmap(),rid=ridOf(x,vm),oldName=nameOf(x,vm),oldM=x.d.slice(0,7);
   const wasT=CATK[catOf(x,vm)]==='transfer';
+  if(x.imp&&!x.f0)x.f0=C.importFp(x);
   Object.assign(x,{d,a:amt,dir,note});if(orig)x.orig=orig;else delete x.orig;
   if(all&&rid){
     let v=ensureVendor(rid);
@@ -2119,18 +2116,19 @@ function csvText(){
 async function restoreFile(file){
   let x;try{x=JSON.parse(await file.text())}catch(e){return toast('That isn’t a Mole backup file')}
   if(!x||typeof x.months!=='object'||!Object.values(x.months).every(Array.isArray))return toast('That isn’t a Mole backup file');
-  const n=Object.values(x.months).flat().filter(t=>t&&t.d&&t.a).length,cur=allTxns().length;
-  const ok=await confirmBox({title:'Restore this backup?',text:`It has <b>${plural(n,'transaction')}</b>.${cur?` It replaces the ${plural(cur,'transaction')} in Mole now.`:''}`,ok:'Restore'});
+  const cl=C.cleanTxns(x.months),n=Object.values(cl.months).flat().length,dropped=cl.dropped,cur=allTxns().length;
+  if(!n)return toast('That backup has no transactions Mole can read');
+  const ok=await confirmBox({title:'Restore this backup?',text:`It has <b>${plural(n,'transaction')}</b>.${dropped?` ${plural(dropped,'broken row')} will be left out.`:''}${cur?` It replaces the ${plural(cur,'transaction')} in Mole now.`:''}`,ok:'Restore'});
   if(!ok)return;
-  snapshot();replaceAll(x);V.sample=false;V.moved=false;V.month=today().slice(0,7);jumpToData();V.pick=null;go('dash');toast('Backup restored',UNDO);
+  snapshot();replaceAll({...x,months:cl.months});V.sample=false;V.moved=false;V.month=today().slice(0,7);jumpToData();V.pick=null;go('dash');toast('Backup restored',UNDO);
 }
 
 /* ---------- actions ---------- */
+function applyCat(t,val,vm){const wasT=CATK[catOf(t,vm)]==='transfer';t.cat=val;if(val==='Transfer')delete t.nt;else if(wasT)t.nt=1}
 async function setTxCat(id,val){
   if(guard())return render();
   const vm=vmap(),t=findTxn(id);if(!t)return;
-  const wasT=CATK[catOf(t,vm)]==='transfer';
-  snapshot();t.cat=val;if(val==='Transfer')delete t.nt;else if(wasT)t.nt=1;mark(['m'+t.d.slice(0,7)]);render();
+  snapshot();applyCat(t,val,vm);mark(['m'+t.d.slice(0,7)]);render();
   const rid=ridOf(t,vm),others=rid?allTxns().filter(x=>x.id!==t.id&&ridOf(x,vm)===rid).length:0,nm=nameOf(t,vm);
   toast(val?`Set to ${val}`:'Category set to automatic',val&&others?[...UNDO,{l:`Use for all ${others+1} from ${nm}`,f:()=>{snapshot();const v=ensureVendor(rid);setRecCat(v,val);touchAll();render();toast(`${v.name} is now ${val}`,UNDO)}}]:UNDO);
 }
@@ -2274,7 +2272,7 @@ const CH={
   txCat1:el=>setTxCat(el.dataset.id,el.value),
   bulkCat:el=>{
     if(!el.value)return;if(guard())return render();const val=el.value==='__auto'?'':el.value,n=V.tx.sel.size;
-    snapshot();for(const id of V.tx.sel){const t=findTxn(id);if(t)t.cat=val}touchAll();V.tx.sel.clear();render();toast(`${plural(n,'transaction')} set to ${val||'automatic'}`,UNDO);
+    const vm=vmap();snapshot();for(const id of V.tx.sel){const t=findTxn(id);if(t)applyCat(t,val,vm)}touchAll();V.tx.sel.clear();render();toast(`${plural(n,'transaction')} set to ${val||'automatic'}`,UNDO);
   },
   recCat:el=>{
     if(guard())return render();const rid=el.dataset.v,val=el.value;
@@ -2320,9 +2318,8 @@ document.addEventListener('change',e=>{const el=e.target.closest('[data-ch]');if
 document.addEventListener('input',e=>{const el=e.target.closest('[data-in]');if(el&&IN[el.dataset.in])IN[el.dataset.in](el,e)});
 document.addEventListener('submit',e=>{const el=e.target.closest('[data-sub]');if(!el)return;e.preventDefault();if(SUB[el.dataset.sub])SUB[el.dataset.sub](el,e)});
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){e.preventDefault();if(!$('#modal').hidden)closeModal(null);else if(!$('#drawer').hidden)closeDrawer();else if(V.page!=='dash'){if(document.activeElement)document.activeElement.blur();go('dash')}return}
-  if(e.key==='Enter'&&e.target.matches&&e.target.matches('tr[data-act="row"]'))openTx(e.target.dataset.id);
-  if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.kp,.il li[data-act]')){e.preventDefault();e.target.click()}
+  if(e.key==='Escape'){e.preventDefault();if(!$('#modal').hidden)closeModal(null);else if(!$('#drawer').hidden)closeDrawer();else if(e.target.matches&&e.target.matches('input[type=search]')&&e.target.value){e.target.value='';e.target.dispatchEvent(new Event('input',{bubbles:true}))}else if(V.page!=='dash'){if(document.activeElement)document.activeElement.blur();go('dash')}return}
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[role=button][data-act],tr[data-act][tabindex],.kp')){e.preventDefault();e.target.click()}
 });
 $('#modal').addEventListener('mousedown',e=>{if(e.target.id==='modal')closeModal(null)});
 $('#drawer').addEventListener('mousedown',e=>{if(e.target.id==='drawer')closeDrawer()});
