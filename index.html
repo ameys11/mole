@@ -5,7 +5,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-rupee-192.png">
 <link rel="apple-touch-icon" href="icon-rupee-192.png">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#11131a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0a0a0c"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#f4f5f9;--card:#fff;--ink:#1d2433;--ink2:#454d60;--mute:#6e7687;--line:#e7e9f0;--line2:#d9dce6;--accent:#5b4bdb;--accent-d:#4b3bc9;--accent-2:#eeebff;--bar:#9a90f2;--good:#0e9f6e;--good-bg:#e7f6ef;--bad:#e0464e;--bad-bg:#fdeeee;--warn:#d98a1c;--wk:#f2f3f7;--shadow:0 1px 2px rgba(20,24,40,.04),0 4px 14px rgba(20,24,40,.05);--r:14px}
 *{box-sizing:border-box;min-width:0}
@@ -402,6 +402,70 @@ details.split[open] summary{margin-bottom:6px}
   .chip.on small{color:#e0dcff}
   .scrim{background:rgba(0,0,0,.55)}
   input,select,textarea{background-color:var(--card)}
+}
+/* ---- Midnight (v12): near-black, serif figures, hairlines, one champagne accent. Always dark. ---- */
+:root{color-scheme:dark;--bg:#0a0a0c;--card:#121216;--ink:#f2efe8;--ink2:#c9c5bc;--mute:#9a978f;--line:#1f1f25;--line2:#2c2c33;--accent:#d9c29c;--accent-d:#e8d7ba;--accent-2:#26221b;--bar:#8f7f62;--good:#7fd1a8;--good-bg:#13261d;--bad:#f0a08c;--bad-bg:#2e1a16;--warn:#e9b872;--wk:#18181d;--shadow:none;--r:20px;--serif:'Instrument Serif',Georgia,'Times New Roman',serif;--sans:Inter,-apple-system,'Segoe UI',system-ui,sans-serif}
+body{font-family:var(--sans);-webkit-font-smoothing:antialiased}
+.side,.top{background:var(--bg)}
+.brand{font:400 30px/1 var(--serif);letter-spacing:-.01em;padding:6px 12px 26px}
+.brand i{display:none}.brand::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);margin:12px 0 0 -6px}
+.nav button{color:var(--mute);border-radius:10px}
+.nav button.on{background:none;color:var(--ink);box-shadow:inset 3px 0 0 var(--accent);border-radius:2px 10px 10px 2px}
+.nav .badge,.nav button .dot{background:var(--accent);color:#0a0a0c}
+.top h1{font:400 30px/1.1 var(--serif);letter-spacing:-.01em}
+button{background:transparent;border-color:var(--line2);border-radius:999px}
+button:hover,button.ghost:hover{background:var(--wk)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#0a0a0c}button.primary:hover{background:var(--accent-d)}
+button.danger{border-color:#5a2c25}button.danger.solid{color:#0a0a0c}
+input,select,textarea{background-color:#0f0f12;border-color:var(--line2);border-radius:12px}
+.seg,.tabs,.seg2{background:transparent;border:1px solid var(--line2);border-radius:999px}
+.seg button,.tabs button,.seg2 span{border-radius:999px}
+.seg button.on,.tabs button.on,.seg2 input:checked+span{background:var(--ink);color:#0a0a0c;box-shadow:none}
+.card{background:var(--card);border-color:var(--line);box-shadow:none;padding:20px 22px}
+h2{font-family:var(--serif);font-weight:400;font-size:22px;letter-spacing:-.005em}
+h2 *{font-family:var(--sans);letter-spacing:0}h2>span:first-child{font-family:var(--serif)}
+h2 .hint,.hint{font-size:12px}
+.welcome h2{font-size:44px}
+.kpis span{text-transform:uppercase;letter-spacing:.13em;font-size:10.5px;font-weight:500}
+.kpis span::before{display:none}
+.kpis strong{font:400 clamp(26px,2.4vw,36px)/1.1 var(--serif);letter-spacing:-.01em;margin-top:6px}
+.kpis small{margin-top:2px}
+.kpis div{background:var(--card);border-color:var(--line);box-shadow:none}
+@media(min-width:1101px){.kpis{gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .kpis div{background:none;border:0;border-left:1px solid var(--line);border-radius:0;padding:16px 20px}.kpis div:first-child{border-left:0;padding-left:4px}}
+.kpis .kp:hover{box-shadow:inset 0 -2px 0 var(--accent)}.kpis .kp.on{box-shadow:inset 0 -2px 0 var(--accent);background:linear-gradient(transparent,rgba(217,194,156,.05))}
+.banner{background:#17140f;border:1px solid #3a3224;color:var(--ink)}
+.pill,.tag,.filters .chip{background:var(--accent-2);color:var(--accent)}
+.pill.grey{background:var(--wk);color:var(--ink2)}
+.chip{background:transparent;border-color:var(--line2)}.chip:hover{background:var(--wk)}
+.chip.on,.chip.on:hover{background:var(--accent);border-color:var(--accent);color:#0a0a0c}.chip.on small{color:rgba(10,10,12,.65)}
+.bars .on b{color:#0a0a0c}.bars .over .col i{background:#7a4c42}.bars .on.over .col i{background:var(--bad)}.bars .clip .col i{border-top-color:var(--bg)}
+.il li{background:var(--wk);border-radius:14px}.il i{background:var(--card);color:var(--accent);border-radius:50%}
+.tbl th{text-transform:uppercase;letter-spacing:.12em;font-size:10.5px;background:var(--card)}
+.tbl tbody tr:hover td{background:#16161a}
+.tbl tr.dgrp td{background:var(--bg)}
+.drop{background:var(--wk);border-color:var(--line2)}
+.scrim{background:rgba(0,0,0,.62)}
+.dpanel{background:#111114;border-left:1px solid var(--line)}
+.dhead h3,.mbox h3{font:400 24px/1.2 var(--serif)}
+.mbox{background:#111114;border:1px solid var(--line2)}
+#toast{background:#1e1e23;color:var(--ink);border:1px solid var(--line2)}#toast button{background:#ffffff14;color:var(--ink)}
+.lc .l-prev{stroke:#4a4843}.lc-leg .k2::before{border-color:#4a4843}
+.lc .l-area{opacity:.07}.lc .l-now{stroke-width:2.25}
+.lc-dot{border-color:var(--card);box-shadow:0 0 0 5px rgba(217,194,156,.16)}.lc-dot.sel{background:var(--card)}
+.lc-lab{font:400 17px var(--serif);background:transparent}.lc-lab.bud,.lc-lab.proj{font:500 11px var(--sans)}.lc-lab.bud{color:var(--warn)}
+.lc-hit .c:hover{background:rgba(217,194,156,.05)}
+.prog{background:var(--wk)}
+h2>span.hint,.card h2>span.hint:first-child{font-family:var(--sans)}
+.card h2{flex-wrap:wrap;row-gap:6px}h2 button,h2 .tabs{font-size:13px}h2 .tabs{flex:none}.card h2>span:first-child{white-space:nowrap}
+.lc .l-bud{stroke:#77736b}.lc-leg .k3::before{border-top-color:#77736b}.lc-lab.bud{color:var(--mute)}
+@media(max-width:760px){
+  .side{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));padding:4px;border:1px solid var(--line2);border-radius:999px;background:rgba(18,18,22,.92);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+  .nav-ind{border-radius:999px}.nav button.on{box-shadow:none}
+  .top h1{font-size:24px}
+  .top>.primary{bottom:calc(86px + env(safe-area-inset-bottom));box-shadow:0 8px 24px rgba(217,194,156,.28)}
+  #toast{bottom:calc(92px + env(safe-area-inset-bottom))}
+  .kpis strong{font-size:30px}
 }
 </style></head><body>
 <div class="app">
