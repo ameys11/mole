@@ -528,12 +528,24 @@ function scrub(s){
 }
 function newRef(){const a=new Uint32Array(2);crypto.getRandomValues(a);return String(a[0]%1e5).padStart(5,'0')+String(a[1]%1e5).padStart(5,'0')}
 const fp=t=>[t.d,t.a.toFixed(2),t.dir,t.h||hash32(norm(t.desc))].join('|');
+/* Bank reference numbers (UPI/IMPS reference, NEFT UTR) are never stored either. Only a short one-way code of each is kept
+   (t.rc), to match a transfer that appears in two of your statements: both banks print the same reference.
+   Tokens: 10-16 digit numbers not touching letters, and UTR-style codes (4 letters + 10-18 letters/digits with 6+ digits in a row). */
+function refTokens(cells){
+  const s=(cells||[]).map(c=>String(c==null?'':c)).join(' ').toUpperCase(),out=new Set();
+  for(const m of s.matchAll(/(?<![0-9A-Z])[0-9]{10,16}(?![0-9A-Z])/g))out.add(m[0]);
+  for(const m of s.matchAll(/\b[A-Z]{4}[A-Z0-9]{10,18}\b/g))if(/[0-9]{6}/.test(m[0]))out.add(m[0]);
+  return out;
+}
 
 function buildTxns(rows,hi,map){
   const body=rows.slice(hi+1);let dmFirst=true;
   for(const r of body){const m=/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.]\d{2,4}/.exec(String(r[map.date]||''));if(m){if(+m[1]>12){dmFirst=true;break}if(+m[2]>12){dmFirst=false;break}}}
+  // A token on 3+ lines of one file is an account number or similar, not a reference
+  const toks=body.map(refTokens),freq={};for(const T of toks)for(const k of T)freq[k]=(freq[k]||0)+1;
   const out=[];
-  for(const r of body){
+  for(let ri=0;ri<body.length;ri++){
+    const r=body[ri];
     const d=parseDate(r[map.date],dmFirst);if(!d)continue;
     const desc=String(r[map.desc]==null?'':r[map.desc]).replace(/\s+/g,' ').trim();
     let a,dir;
@@ -552,7 +564,7 @@ function buildTxns(rows,hi,map){
       else dir=p.v<0?'out':'in';
     }
     a=Math.round(a*100)/100;
-    out.push({d,a,dir,desc:scrub(desc),key:extractRecipient(desc),h:hash32(norm(desc))});
+    out.push({d,a,dir,desc:scrub(desc),key:extractRecipient(desc),h:hash32(norm(desc)),rc:[...toks[ri]].filter(k=>freq[k]<3).map(hash32)});
   }
   return out;
 }
@@ -595,19 +607,26 @@ function guessSelfName(names,hint){
     if(!bk||k[0]>bk[0]||(k[0]===bk[0]&&(k[1]>bk[1]||(k[1]===bk[1]&&k[2]>bk[2])))){best=x.name;bk=k}}
   return best?String(best).trim():'';
 }
-// txns: [{id,d,a,dir,desc,key,name,acct,cat,nt,isTransfer}] → [{id,why:'name'|'pair'}]
+// txns: [{id,d,a,dir,desc,key,name,acct,imp,rc,cat,nt,isTransfer}] → [{id,why:'ref'|'name'|'pair',pair?:id}]
 function findTransfers(txns,opts){
-  opts=opts||{};const out=new Map();
+  opts=opts||{};const out=new Map(),mate={};
   const c=(txns||[]).filter(t=>t&&!t.nt&&!t.isTransfer&&!t.cat);
-  if(opts.selfNames)for(const t of c)if(selfMatch([t.name,t.key,t.desc].join(' '),opts.selfNames))out.set(t.id,'name');
+  const cents=t=>Math.round(t.a*100);
+  // Same transaction number in two statements: an out and an in of the same amount
+  const byCode={};for(const t of c)if(t.dir==='in'&&t.imp&&t.rc&&t.rc.length)for(const k of t.rc)(byCode[k]??=[]).push(t);
+  for(const o of c){
+    if(o.dir!=='out'||!o.imp||!o.rc||!o.rc.length)continue;
+    for(const k of o.rc){if(out.has(o.id))break;for(const i of byCode[k]||[])if(!out.has(i.id)&&i.imp!==o.imp&&!(o.acct&&o.acct===i.acct)&&cents(i)===cents(o)){out.set(o.id,'ref');out.set(i.id,'ref');mate[o.id]=i.id;mate[i.id]=o.id;break}}
+  }
+  if(opts.selfNames)for(const t of c)if(!out.has(t.id)&&selfMatch([t.name,t.key,t.desc].join(' '),opts.selfNames))out.set(t.id,'name');
   // The same amount (₹100 or more: smaller ones are card checks and mandates) leaving one of your accounts and arriving in another within 2 days
-  const day=d=>Date.parse(d+'T00:00:00Z')/864e5,cents=t=>Math.round(t.a*100);
+  const day=d=>Date.parse(d+'T00:00:00Z')/864e5;
   const ins={};for(const t of c)if(t.dir==='in'&&t.acct&&t.a>=100&&!out.has(t.id))(ins[cents(t)]??=[]).push(t);
   const cand=[];
   for(const o of c){if(o.dir!=='out'||!o.acct||o.a<100||out.has(o.id))continue;for(const i of ins[cents(o)]||[]){const g=Math.abs(day(o.d)-day(i.d));if(i.acct!==o.acct&&g<=2)cand.push([g,o,i])}}
   cand.sort((x,y)=>x[0]-y[0]);
-  for(const[,o,i]of cand)if(!out.has(o.id)&&!out.has(i.id)){out.set(o.id,'pair');out.set(i.id,'pair')}
-  return[...out].map(([id,why])=>({id,why}));
+  for(const[,o,i]of cand)if(!out.has(o.id)&&!out.has(i.id)){out.set(o.id,'pair');out.set(i.id,'pair');mate[o.id]=i.id;mate[i.id]=o.id}
+  return[...out].map(([id,why])=>mate[id]?{id,why,pair:mate[id]}:{id,why});
 }
 
 /* Your own comment on a UPI payment, e.g. "UPI/RAHUL SHARMA/YESB/lunch" gives "lunch".
@@ -778,12 +797,16 @@ const accounts=()=>S.settings.accounts;
 const selfNames=()=>S.settings.selfNames||'';
 // Pre-fill for that question: your fullest-looking name among recipients, using your Google name as the hint
 function nameGuess(){const vm=vmap(),c={};for(const t of allTxns()){const n=nameOf(t,vm);c[n]=(c[n]||0)+1}return C.guessSelfName(Object.entries(c).map(([name,n])=>({name,n})),syncUser&&syncUser.name)}
-// Payments to or from your own name become Transfer automatically, only when you save your name (all payments)
-// or import a statement (its new rows). Never on load or sync, so an Undo stays undone.
+// Become Transfer automatically: payments to or from your own name, and an out and an in with the same transaction
+// number in two of your statements. Only when you save your name (all payments) or import a statement (its new or
+// filled-in rows; for a matching pair, either side). Never on load or sync, so an Undo stays undone.
 function autoMarkOwn(list){
-  if(!selfNames()||isSample())return 0;
+  if(isSample())return 0;
   const want=list?new Set(list.map(t=>t.id)):null;let n=0;
-  for(const x of transferCands())if(x.why==='name'&&(!want||want.has(x.t.id))){x.t.cat='Transfer';delete x.t.nt;n++}
+  for(const x of transferCands()){
+    const hit=!want||want.has(x.t.id)||(x.why==='ref'&&want.has(x.pair));
+    if((x.why==='name'||x.why==='ref')&&hit){x.t.cat='Transfer';delete x.t.nt;n++}
+  }
   return n;
 }
 function saveSelfName(v){
@@ -809,12 +832,12 @@ function acctSelect(attrs,cur,none){return `<select ${attrs}><option value="">${
 function transferCands(){
   if(isSample())return[];
   const vm=vmap(),acct=Object.fromEntries(S.imports.map(i=>[i.id,i.acct||''])),all=allTxns(),by=Object.fromEntries(all.map(t=>[t.id,t]));
-  const L=all.map(t=>({id:t.id,d:t.d,a:t.a,dir:t.dir,desc:t.desc||'',key:t.key||'',name:nameOf(t,vm),acct:t.imp&&acct[t.imp]||'',cat:t.cat||'',nt:t.nt||0,isTransfer:CATK[catOf(t,vm)]==='transfer'}));
-  return C.findTransfers(L,{selfNames:selfNames()}).map(x=>({t:by[x.id],why:x.why}));
+  const L=all.map(t=>({id:t.id,d:t.d,a:t.a,dir:t.dir,desc:t.desc||'',key:t.key||'',name:nameOf(t,vm),acct:t.imp&&acct[t.imp]||'',imp:t.imp||'',rc:t.rc||[],cat:t.cat||'',nt:t.nt||0,isTransfer:CATK[catOf(t,vm)]==='transfer'}));
+  return C.findTransfers(L,{selfNames:selfNames()}).map(x=>({t:by[x.id],why:x.why,pair:x.pair}));
 }
 function openTr(){
   const L=transferCands();if(!L.length)return toast('No possible transfers left');
-  const vm=vmap(),G=[['name','To or from you'],['pair','Between your accounts']];
+  const vm=vmap(),G=[['ref','Same transaction number in two statements'],['name','To or from you'],['pair','Between your accounts']];
   openDrawer(`<div class="dhead"><h3>Transfers between your accounts</h3><button class="ghost" data-act="closeDrawer" aria-label="Close">${ic('x')}</button></div>
     <form id="trf" class="dbody" data-sub="trApply"><p class="hint" style="margin:0">Ticked payments become <b>Transfer</b>, which isn’t counted as spending or income. Untick any that aren’t yours and Mole won’t suggest them again.</p>
     ${G.map(([k,l])=>{const xs=L.filter(x=>x.why===k).sort((a,b)=>a.t.d<b.t.d?1:a.t.d>b.t.d?-1:0);return xs.length?`<div><h4 class="trh">${l} · ${xs.length}</h4>${xs.map(({t})=>{const an=acctName(acctOfTxn(t));return `<label class="trr"><input type="checkbox" name="ids" value="${h(t.id)}" data-ch="trCount" checked><span><b>${h(nameOf(t,vm))}</b><small>${h(fmtD(t.d))}${an?' · '+h(an):''}</small></span><em class="${t.dir}">${t.dir==='in'?'+':'−'}${inr(t.a,1)}</em></label>`}).join('')}</div>`:''}).join('')}
@@ -1026,17 +1049,21 @@ function migrate(){
   if(changed)touchAll();
 }
 function addTxns(list,impId){
-  const seen=new Set(allTxns().map(C.fp));let added=0,dup=0;const fresh=[];
+  const seen=new Map(allTxns().map(t=>[C.fp(t),t]));let added=0,dup=0;const fresh=[],filled=[];
   for(const r of list){
     const t={id:'t'+uid8(),ref:C.newRef(),d:r.d,a:r.a,dir:r.dir,desc:C.scrub(r.desc),h:r.h||'',key:r.key||C.extractRecipient(r.desc),vid:r.vid||'',cat:r.cat||'',note:r.note||''};
     if(impId)t.imp=impId;
-    // Only imports are checked for repeats; two hand-added ₹20 teas on one day are both real
-    const f=C.fp(t);if(impId&&seen.has(f)){dup++;continue}seen.add(f);
+    if(Array.isArray(r.rc))t.rc=r.rc.slice(0,6);
+    // Only imports are checked for repeats; two hand-added ₹20 teas on one day are both real.
+    // A repeat that predates transaction-number codes gets them now (re-importing a statement fills them in).
+    const f=C.fp(t),old=seen.get(f);
+    if(impId&&old){dup++;if(!old.rc&&t.rc){old.rc=t.rc;if(t.rc.length)filled.push(old)}continue}
+    seen.set(f,t);
     (S.months[t.d.slice(0,7)]??=[]).push(t);fresh.push(t);added++;
   }
   const made=autoVendors(allTxns(),S.vendors);
   touchAll();SAMPLE=null;
-  return{added,dup,made,fresh};
+  return{added,dup,made,fresh,filled,touched:fresh.concat(filled)};
 }
 function replaceAll(next){
   const before=Object.keys(S.months);
@@ -1518,7 +1545,8 @@ function viewImp(){
   const P=V.imp,D=V.impDone,list=importsList(),manual=allTxns().filter(t=>!t.imp).length;
   let left='';
   if(P){
-    const tx=C.buildTxns(P.rows,P.hd.hi,P.hd.map),seen=new Set(allTxns().map(C.fp)),dup=tx.filter(t=>seen.has(C.fp(t))).length;
+    const tx=C.buildTxns(P.rows,P.hd.hi,P.hd.map),seen=new Map(allTxns().map(t=>[C.fp(t),t])),dup=tx.filter(t=>seen.has(C.fp(t))).length,
+      fill=tx.filter(t=>{const o=seen.get(C.fp(t));return o&&!o.rc&&t.rc&&t.rc.length}).length;
     const out=tx.filter(t=>t.dir==='out'),inn=tx.filter(t=>t.dir==='in'),ds=tx.map(t=>t.d).sort(),fresh=tx.length-dup;
     const hdr=P.rows[P.hd.hi]||[],bal=C.closingBalance(P.rows,P.hd.hi,P.hd.map);
     const opt=k=>`<select data-ch="impMap" data-k="${k}"><option value="-1">Not in this file</option>${hdr.map((c,j)=>`<option value="${j}"${P.hd.map[k]===j?' selected':''}>${h(String(c===''||c==null?'Column '+(j+1):c).slice(0,30))}</option>`).join('')}</select>`;
@@ -1530,12 +1558,12 @@ function viewImp(){
       <details${P.mapUI||!tx.length?' open':''} style="margin-top:10px"><summary class="link" style="cursor:pointer">Columns used</summary>
         <div class="map">${[['date','Date'],['desc','Description'],['debit','Debit (money out)'],['credit','Credit (money in)'],['amount','Amount'],['type','Dr / Cr']].map(([k,l])=>`<label>${l}${opt(k)}</label>`).join('')}</div></details>
       ${tx.length?`<table class="tbl" style="margin-top:10px"><thead><tr><th>Date</th><th>Recipient</th><th class="amt">Amount</th></tr></thead><tbody>${tx.slice(0,8).map(t=>`<tr class="${t.dir}" style="cursor:default"><td>${h(fmtD(t.d))}</td><td><b>${h(C.title(t.key))}</b><small>${h(t.desc)}</small></td><td class="amt">${t.dir==='in'?'+':'−'}${inr(t.a,1)}</td></tr>`).join('')}</tbody></table>${tx.length>8?`<p class="hint">and ${tx.length-8} more</p>`:''}`:''}
-      <p class="hint">Reference, card and account numbers are removed before anything is saved.</p>
+      <p class="hint">Reference, card and account numbers are removed before anything is saved. Only a one-way code of each reference number is kept, to spot a transfer that shows up in two of your statements.</p>
       ${!P.acct&&(fresh||bal)?'<p class="warn" style="margin:12px 0 0">Pick the account first.</p>':''}
-      <div class="row" style="margin-top:12px">${fresh?`<button class="primary" data-act="doImport"${P.acct?'':' disabled'}>Import ${plural(fresh,'transaction')}</button>`:bal?`<button class="primary" data-act="impBal"${P.acct?'':' disabled'}>Update balance</button>`:'<button class="primary" disabled>Nothing new to import</button>'}<button data-act="cancelImp">Cancel</button></div></div>`;
+      <div class="row" style="margin-top:12px">${fresh?`<button class="primary" data-act="doImport"${P.acct?'':' disabled'}>Import ${plural(fresh,'transaction')}</button>`:fill?`<button class="primary" data-act="doImport"${P.acct?'':' disabled'}>Add transaction numbers to ${plural(fill,'payment')}</button>`:bal?`<button class="primary" data-act="impBal"${P.acct?'':' disabled'}>Update balance</button>`:'<button class="primary" disabled>Nothing new to import</button>'}<button data-act="cancelImp">Cancel</button></div></div>`;
   }else if(D){
     left=`<div class="card"><h2>Imported ${plural(D.added,'transaction')}</h2>
-      <p style="margin:0 0 10px">${D.auto?`${plural(D.auto,'payment')} to or from you moved to Transfers. `:''}${D.bal?`${h(D.bal)} `:''}${D.dup?plural(D.dup,'repeat')+' skipped. ':''}${D.made?`Found ${plural(D.made,'regular recipient')} and saved them so future imports match automatically.`:''}</p>
+      <p style="margin:0 0 10px">${D.filled?`Added transaction numbers to ${plural(D.filled,'payment')} already in Mole. `:''}${D.auto?`${plural(D.auto,'payment')} between your own accounts moved to Transfers. `:''}${D.bal?`${h(D.bal)} `:''}${D.dup?plural(D.dup,'repeat')+' skipped. ':''}${D.made?`Found ${plural(D.made,'regular recipient')} and saved them so future imports match automatically.`:''}</p>
       ${D.need?`<p class="banner" style="margin:0 0 12px">${plural(D.need,'recipient')} still need a category. Sorting the biggest ones makes your breakdown much more accurate.</p>`:''}
       <div class="row"><button class="primary" data-act="go" data-v="dash">See dashboard</button>${D.need?'<button data-act="needRec">Sort recipients</button>':''}<button class="ghost" data-act="impAgain">Import another file</button></div></div>`;
   }else{
@@ -1577,6 +1605,7 @@ function viewSet(){
       <li>${fbMode&&syncUser?'Your statements are read inside this browser. Only the cleaned transactions are saved to your account.':'Mole has no server. Your statements are read inside this browser and never uploaded.'}</li>
       <li>UPI reference numbers, UTRs, card and account numbers are removed on import. Each transaction gets a random reference instead.</li>
       <li>A short one-way code of each original line is kept, only to recognise a statement you import twice.</li>
+      <li>A short one-way code of each payment's bank reference number is kept, only to match a transfer that appears in two of your statements. The number itself is never kept.</li>
       <li>Anyone who can use this browser profile can open Mole, so lock your computer or phone.</li></ul></div>
     <div class="card"><h2>How categories are chosen</h2><ol class="muted" style="margin:0;padding-left:18px;display:grid;gap:6px">
       <li>A category you set on the payment itself.</li><li>The category of its note (from Notes), or a guess from the note, like “lunch” → Food & dining.</li>
@@ -2002,13 +2031,14 @@ const ACT={
     const P=V.imp;if(!P||!canEdit())return;
     if(!P.acct)return toast('Pick the account first');
     const tx=C.buildTxns(P.rows,P.hd.hi,P.hd.map);if(!tx.length)return toast('Nothing to import');
-    snapshot();const imp='i'+Date.now().toString(36),r=addTxns(tx,imp),auto=autoMarkOwn(r.fresh);if(auto)touchAll();
+    snapshot();const imp='i'+Date.now().toString(36),r=addTxns(tx,imp),auto=autoMarkOwn(r.touched);if(auto||r.filled.length)touchAll();
     if(r.added){S.imports.push({id:imp,name:P.label,at:today(),acct:P.acct});mark(['meta'])}
     const b=C.closingBalance(P.rows,P.hd.hi,P.hd.map),bset=b&&setBalance(P.acct,b);V.lastAcct=P.acct;
     V.imp=null;V.sample=false;SAMPLE=null;rebuildCatk();
     const last=r.fresh.map(t=>t.d).sort().pop();if(last){V.month=last.slice(0,7);V.moved=true;V.pick=null}
-    V.impDone={added:r.added,dup:r.dup,made:r.made.length,need:uncatCount(),auto,bal:bset?`${acctName(P.acct)} balance on ${fmtD(b.d)}: ${inr(b.v,1)}.`:''};render();
-    toast(r.added?`Imported ${plural(r.added,'transaction')}${auto?` · ${auto} moved to Transfers`:''}`:'Nothing new: all of these were already in Mole',r.added?UNDO:[]);
+    V.impDone={added:r.added,dup:r.dup,filled:r.filled.length,made:r.made.length,need:uncatCount(),auto,bal:bset?`${acctName(P.acct)} balance on ${fmtD(b.d)}: ${inr(b.v,1)}.`:''};render();
+    const ch=r.added||r.filled.length||auto;
+    toast(r.added?`Imported ${plural(r.added,'transaction')}${auto?` · ${auto} moved to Transfers`:''}`:r.filled.length?`Added transaction numbers to ${plural(r.filled.length,'payment')}${auto?` · ${auto} moved to Transfers`:''}`:'Nothing new: all of these were already in Mole',ch?UNDO:[]);
   },
   rmImp:async el=>{
     if(guard())return;const x=importsList().find(i=>i.id===el.dataset.v);if(!x)return;
