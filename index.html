@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mole</title>
+<script>try{var r=JSON.parse(localStorage.getItem('mole-lock'));if(r&&typeof r.id==='string'&&r.id)document.documentElement.className+=' locked'}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-rupee-192.png">
 <link rel="apple-touch-icon" href="icon-rupee-192.png">
@@ -205,6 +206,15 @@ input.nq{min-height:32px;padding:5px 10px;margin-bottom:10px;font-size:13px;flex
 .mbox p{margin:0 0 14px;color:var(--ink2)}
 .mbox .row{justify-content:flex-end;margin-top:16px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:8px 8px 8px 16px;border-radius:12px;opacity:0;transition:.2s;pointer-events:none;z-index:50;max-width:92vw;font-size:13px;display:flex;align-items:center;gap:12px;min-height:40px}
+#lock{display:none;position:fixed;inset:0;z-index:40;background:var(--bg);align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:24px}
+#lock img{width:84px;height:84px;border-radius:20px}
+#lock h1{margin:4px 0 8px;font-size:22px}
+#lock .primary{min-width:200px}
+html.locked #lock{display:flex}
+html.locked .app,html.locked #drawer,html.locked #toast{visibility:hidden}
+html.locked #modal{z-index:45}
+html.locked #modal:not(.lockm){visibility:hidden}
+#main:focus{outline:none}
 #toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #toast button{background:#ffffff1f;border:0;color:#fff;min-height:28px;padding:2px 12px}
 #toast button:hover{background:#ffffff33}
@@ -478,6 +488,7 @@ input,select,textarea{border-radius:12px;border-color:var(--line2)}
     <main id="main"></main>
   </div>
 </div>
+<div id="lock" role="dialog" aria-modal="true" aria-label="Mole is locked"><img src="icon-rupee-192.png" alt=""><h1>Mole is locked</h1><button class="primary" id="lockGo" data-act="unlock">Unlock</button><button class="link" data-act="lockReset">Can’t unlock?</button></div>
 <div id="drawer" class="scrim" hidden></div>
 <div id="modal" class="scrim" hidden></div>
 <div id="toast" role="status"></div>
@@ -1001,8 +1012,9 @@ function canEdit(){if(!ready){toast('Still loading your saved data…');return f
 function guard(){if(isSample()){toast('This is sample data. Exit the sample to work with your own.');return true}return !canEdit()}
 function mark(keys){for(const k of keys)dirty.add(k);clearTimeout(flushT);flushT=setTimeout(flush,400)}
 function touchAll(){mark(['meta',...Object.keys(S.months).map(k=>'m'+k)])}
-function saveLocal(){try{localStorage.setItem('tally2',JSON.stringify(S))}catch(e){toast('Could not save: this browser’s storage is full. Download a backup.')}}
+function saveLocal(){if(resetting)return;try{localStorage.setItem('tally2',JSON.stringify(S))}catch(e){toast('Could not save: this browser’s storage is full. Download a backup.')}}
 function flush(){
+  if(resetting)return;
   const keys=[...dirty];dirty.clear();
   if(fbMode){if(dbRef){reconcile({});pushPending()}else saveLocal();return}
   if(!dbRef){try{localStorage.setItem('tally2',JSON.stringify(S))}catch(e){toast('Could not save: this browser’s storage is full. Download a backup.')}return}
@@ -1018,7 +1030,7 @@ function flush(){
     }
   }).finally(()=>{inflight--});
 }
-window.addEventListener('pagehide',()=>{if(dirty.size){clearTimeout(flushT);flush()}});
+window.addEventListener('pagehide',()=>{if(!resetting&&dirty.size){clearTimeout(flushT);flush()}});
 function applyRemote(snap){
   const months={};let meta=null;
   for(const d of snap.docs){const x=d.data();if(d.id==='meta')meta=x;else if(d.id[0]==='m'&&x&&Array.isArray(x.txns)&&x.txns.length)months[d.id.slice(1)]=x.txns.map(t=>({...t}))}
@@ -1052,10 +1064,11 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');retu
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 /* Save the server copy before S, so another window that reloads S on the storage event sees a matching base.
    If it doesn't fit, drop it: the next start then merges like a first sign-in instead of trusting an old base. */
-function saveBase(){if(!lsSet('tally2-base',base)){localStorage.removeItem('tally2-base');toast('Storage is full. Sync still works, but download a backup now.')}}
+function saveBase(){if(resetting)return;if(!lsSet('tally2-base',base)){localStorage.removeItem('tally2-base');toast('Storage is full. Sync still works, but download a backup now.')}}
 function setSync(st){if(syncState!==st){syncState=st;render()}}
 /* Fold server documents into S, stamping local changes first so they keep priority over older copies */
 function reconcile(remote){
+  if(resetting)return;
   const local=TS.stampDocs(TS.docsFromState(S),base,Date.now());
   base=TS.advanceBase(base,remote);
   for(const k in remote)local[k]=TS.mergeDoc(k,local[k],base[k]);
@@ -1736,6 +1749,87 @@ function viewImp(){
     </div></div>`;
 }
 
+/* Face ID / fingerprint lock: a WebAuthn platform passkey. Only its id is kept, on this device (never in S, backups or sync). */
+const LOCK_KEY='mole-lock';let lockOk=null;
+function lockRec(){try{const r=JSON.parse(localStorage.getItem(LOCK_KEY));return r&&typeof r.id==='string'&&r.id?{id:r.id}:null}catch(e){return null}}
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+async function lockAvailable(){try{return !!window.PublicKeyCredential&&!!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){return false}}
+let lockBusy=false,lockAbort=null,lockPending=null,lastEnd=0,resetting=false;   // one WebAuthn call at a time; only a tap on Unlock may cancel the pending automatic one
+async function lockCreate(){
+  if(lockBusy)return false;lockBusy=true;
+  try{
+    const c=await navigator.credentials.create({publicKey:{rp:{name:'Mole'},challenge:rnd(32),user:{id:rnd(16),name:'Mole',displayName:'Mole'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},attestation:'none',timeout:60000}});
+    if(!c)return false;localStorage.setItem(LOCK_KEY,JSON.stringify({id:b64u(c.rawId)}));return true;
+  }catch(e){if(!(e&&e.name==='NotAllowedError'))toast('Couldn’t turn on the lock on this device.');return false}
+  finally{lockBusy=false}
+}
+async function lockVerify(tap){
+  const r=lockRec();if(!r)return false;
+  if(lockBusy){if(!(tap&&lockAbort))return false;lockAbort.abort();await lockPending;if(lockBusy)return false}
+  lockBusy=true;const ac=lockAbort=new AbortController();
+  return lockPending=(async()=>{
+    try{const c=await navigator.credentials.get({signal:ac.signal,publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id:unb64u(r.id),transports:['internal']}],userVerification:'required',timeout:60000}});return !!c}
+    catch(e){return false}
+    finally{lockBusy=false;lockAbort=null;lastEnd=Date.now()}
+  })();
+}
+/* The lock screen sits outside the app, which is inert (and hidden by CSS) while it shows. Re-locks after a minute away. */
+let hiddenAt=null,wasOpen=false,lockResetOpen=false;
+const lockOn=()=>document.documentElement.classList.contains('locked');
+function showLock(prompt){
+  document.documentElement.classList.add('locked');
+  // An open drawer, form or dialog stays as it is, hidden and inert under the lock; only the reset confirm shows
+  for(const e of $$('.app,#drawer,#toast,#modal:not(.lockm)')){e.inert=true;e.setAttribute('aria-hidden','true')}
+  $('#lockGo').focus();
+  if(prompt)lockAuto();
+}
+function hideLock(){
+  document.documentElement.classList.remove('locked');
+  for(const e of $$('.app,#drawer,#toast,#modal')){e.inert=false;e.removeAttribute('aria-hidden')}
+  if($('#modal').hidden&&$('#drawer').hidden&&(!document.activeElement||document.activeElement===document.body||document.activeElement.id==='lockGo')){const m=$('#main');m.tabIndex=-1;m.focus({preventScroll:true})}
+}
+async function lockTry(tap){if(lockOn()&&await lockVerify(tap)&&lockOn())hideLock()}
+// The automatic attempt: never while one is pending, not within 1.5 s of the last (a cancelled third-party prompt fires hidden then visible),
+// and if the page had no focus yet (Chrome refuses then), once more on the next focus. A tap on Unlock is never held back.
+async function lockAuto(retry){
+  if(!lockOn()||lockBusy||(!retry&&Date.now()-lastEnd<1500))return;
+  const had=document.hasFocus();
+  await lockTry();
+  if(lockOn()&&!had&&!retry)addEventListener('focus',()=>lockAuto(true),{once:true});
+}
+function lockAway(){
+  if(!lockRec())return;
+  if(lockOn()){if(hiddenAt===null&&!lockBusy){hiddenAt=Date.now();wasOpen=false}return}   // already locked: coming back makes one automatic attempt
+  hiddenAt=Date.now();wasOpen=true;showLock(false);
+}
+function lockBack(){
+  if(hiddenAt===null||!lockRec())return;
+  const quick=wasOpen&&Date.now()-hiddenAt<=60000;hiddenAt=null;wasOpen=false;
+  if(quick)hideLock();else lockAuto();
+}
+document.addEventListener('visibilitychange',()=>document.visibilityState==='hidden'?lockAway():lockBack());
+addEventListener('pagehide',lockAway);
+addEventListener('pageshow',e=>{if(e.persisted)lockBack()});
+async function lockReset(){
+  if(lockResetOpen)return;lockResetOpen=true;
+  const mo=$('#modal');mo.inert=false;mo.removeAttribute('aria-hidden');mo.classList.add('lockm');
+  const ask=confirmBox({title:'Reset Mole on this device?',text:'This removes Mole’s data from this device and turns the lock off. If you use sync, sign in with Google afterwards to get everything back. If this device isn’t synced, its data here is lost.',ok:'Reset',danger:true});
+  const go=await ask;
+  mo.classList.remove('lockm');lockResetOpen=false;if(!go)return;
+  const cap=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms))]);
+  const wipe=()=>{for(const k of ['tally2','tally2-base','tally2-pending','tally2-uid',LOCK_KEY])localStorage.removeItem(k)};
+  // Let pushes that are running or waiting finish (up to 5 s in all), so edits made just before reach the server
+  let stop=false;const nap=ms=>new Promise(r=>setTimeout(r,ms));
+  try{if(dbRef&&syncUser)await cap((async()=>{while(!stop&&navigator.onLine&&dbRef&&(pushing||lsGet('tally2-pending',[]).length)){if(!pushing)await pushPending();await nap(100)}})(),5000)}catch(e){}
+  stop=true;resetting=true;   // from here nothing may write the data back, even while the old page lives on until the reload lands
+  // Stop sync and any save still waiting, so nothing is written back or deleted remotely
+  if(unsub){unsub();unsub=null}dbRef=null;dirty.clear();clearTimeout(flushT);wipe();
+  if(fbMode)try{await cap((async()=>{await firebase.auth().signOut();try{await fs.terminate();await fs.clearPersistence()}catch(e){}})(),5000)}catch(e){}
+  wipe();location.reload();
+}
+
 /* Settings */
 function viewSet(){
   const tx=allTxns(),ds=tx.map(t=>t.d).sort(),size=dbRef?0:(localStorage.getItem('tally2')||'').length;
@@ -1760,7 +1854,8 @@ function viewSet(){
       <li>UPI reference numbers, UTRs, card and account numbers are removed on import. Each transaction gets a random reference instead.</li>
       <li>A short one-way code of each original line is kept, only to recognise a statement you import twice.</li>
       <li>A short one-way code of each payment's bank reference number is kept, only to match a transfer that appears in two of your statements. The number itself is never kept.</li>
-      <li>Anyone who can use this browser profile can open Mole, so lock your computer or phone.</li></ul></div>
+      <li>Anyone who can use this browser profile can open Mole unless you turn on the lock below.</li></ul>
+      <div style="margin-top:14px"><label class="check"><input type="checkbox" data-ch="lockTog"${lockRec()?' checked':''}${lockOk||lockRec()?'':' disabled'}><span><b>Lock with Face ID / fingerprint</b><br><small class="hint">Mole asks for Face ID or fingerprint when it opens on this device.</small></span></label>${lockOk===false&&!lockRec()?'<p class="hint lockwhy" style="margin:6px 0 0">This device can’t use Face ID or fingerprint here.</p>':''}</div></div>
     <div class="card"><h2>How categories are chosen</h2><ol class="muted" style="margin:0;padding-left:18px;display:grid;gap:6px">
       <li>A category you set on the payment itself.</li><li>The category of its note (from Notes), or a guess from the note, like “lunch” → Food & dining.</li>
       <li>The recipient’s category (from Recipients).</li><li>A guess from the bank’s description, like Swiggy → Food & dining.</li></ol></div>
@@ -2251,10 +2346,17 @@ const ACT={
   sample:()=>{V.sample=true;SAMPLE=null;V.period='month';V.month=today().slice(0,7);V.pick=null;go('dash')},
   exitSample:()=>{V.sample=false;SAMPLE=null;render()},
   closeDrawer:()=>closeDrawer(),
+  unlock:()=>lockTry(true),
+  lockReset:()=>lockReset(),
   mOk:()=>closeModal(true),
   mClose:()=>closeModal(null)
 };
 const CH={
+  lockTog:async el=>{
+    if(el.checked){if(await lockCreate())toast('Mole will ask for Face ID or fingerprint when it opens')}
+    else if(await lockVerify())localStorage.removeItem(LOCK_KEY);
+    render();
+  },
   trCount:()=>{const n=$$('#trf input[name=ids]:checked').length,b=$('#trGo');if(b)b.textContent=n?`Mark ${plural(n,'payment')} as transfers`:'Save: none of these are transfers'},
   selfNames:el=>saveSelfName(el.value),
   impAcct:async el=>{const P=V.imp;if(!P)return;let v=el.value;if(v==='__new')v=await newAccount();if(V.imp!==P)return;P.acct=v;if(v)V.lastAcct=v;render()},
@@ -2318,6 +2420,7 @@ document.addEventListener('change',e=>{const el=e.target.closest('[data-ch]');if
 document.addEventListener('input',e=>{const el=e.target.closest('[data-in]');if(el&&IN[el.dataset.in])IN[el.dataset.in](el,e)});
 document.addEventListener('submit',e=>{const el=e.target.closest('[data-sub]');if(!el)return;e.preventDefault();if(SUB[el.dataset.sub])SUB[el.dataset.sub](el,e)});
 document.addEventListener('keydown',e=>{
+  if(lockOn()&&!lockResetOpen)return;
   if(e.key==='Escape'){e.preventDefault();if(!$('#modal').hidden)closeModal(null);else if(!$('#drawer').hidden)closeDrawer();else if(e.target.matches&&e.target.matches('input[type=search]')&&e.target.value){e.target.value='';e.target.dispatchEvent(new Event('input',{bubbles:true}))}else if(V.page!=='dash'){if(document.activeElement)document.activeElement.blur();go('dash')}return}
   if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[role=button][data-act],tr[data-act][tabindex],.kp')){e.preventDefault();e.target.click()}
 });
@@ -2330,7 +2433,7 @@ let dragN=0;
 document.addEventListener('dragenter',e=>{if(![...(e.dataTransfer&&e.dataTransfer.types||[])].includes('Files'))return;dragN++;const d=$('#drop');if(d)d.classList.add('over')});
 document.addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;const d=$('#drop');if(d)d.classList.remove('over')}});
 document.addEventListener('dragover',e=>e.preventDefault());
-document.addEventListener('drop',e=>{e.preventDefault();dragN=0;const d=$('#drop');if(d)d.classList.remove('over');const fs=[...e.dataTransfer.files];if(fs.length){closeDrawer();queueFiles(fs)}});
+document.addEventListener('drop',e=>{e.preventDefault();dragN=0;if(lockOn())return;const d=$('#drop');if(d)d.classList.remove('over');const fs=[...e.dataTransfer.files];if(fs.length){closeDrawer();queueFiles(fs)}});
 
 /* Install as an app (Chrome/Edge on Windows and Android) and work offline */
 function initPWA(){
@@ -2340,6 +2443,7 @@ function initPWA(){
   window.addEventListener('appinstalled',()=>{installEv=null;if(V.page==='set')render()});
 }
 window.addEventListener('popstate',e=>{
+  if(lockOn()&&!lockResetOpen){if(ovOpen())ovPush();return}   // Back while locked must not close what is kept under the lock
   const st=e.state||{};
   if(backPending){backPending=false;if(ovOpen())ovPush();return}   // our own step back after closing a drawer or dialog
   if(ovOpen()&&!st.ov){                                             // Back while a drawer or dialog is open: close it, stay on the page
@@ -2357,6 +2461,8 @@ function fitVV(){const v=window.visualViewport,s=document.documentElement.style;
 if(window.visualViewport){visualViewport.addEventListener('resize',fitVV);visualViewport.addEventListener('scroll',fitVV)}
 fitVV();
 render();try{history.replaceState({tp:V.page},'')}catch(e){}
+if(lockRec())showLock(true);
+lockAvailable().then(v=>{lockOk=v;if(V.page==='set')render()});
 initStore();initPWA();
 }
 </script>
