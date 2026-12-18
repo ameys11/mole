@@ -5,7 +5,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-rupee-192.png">
 <link rel="apple-touch-icon" href="icon-rupee-192.png">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#11131a" media="(prefers-color-scheme: dark)">
 <style>
 :root{color-scheme:light;--bg:#f4f5f9;--card:#fff;--ink:#1d2433;--ink2:#454d60;--mute:#6e7687;--line:#e7e9f0;--line2:#d9dce6;--accent:#5b4bdb;--accent-d:#4b3bc9;--accent-2:#eeebff;--bar:#9a90f2;--good:#0e9f6e;--good-bg:#e7f6ef;--bad:#e0464e;--bad-bg:#fdeeee;--warn:#d98a1c;--wk:#f2f3f7;--shadow:0 1px 2px rgba(20,24,40,.04),0 4px 14px rgba(20,24,40,.05);--r:14px}
 *{box-sizing:border-box;min-width:0}
@@ -83,7 +83,7 @@ em.up{color:var(--bad);font-style:normal;font-weight:600}em.dn{color:var(--good)
 .kpis span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
 .kpis span::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,var(--accent))}
 .kpis strong{display:block;font-size:23px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.kpis small{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpis small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:12px;line-height:1.35;color:var(--mute);overflow:hidden}
 .dash{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(320px,1.15fr);grid-template-rows:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
 .dash .card+.card{margin-top:0}
 .d-chart{grid-column:1/4;grid-row:1}.d-ins{grid-column:4;grid-row:1/3}
@@ -351,12 +351,64 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
   #modal{padding:max(16px,env(safe-area-inset-top)) 16px 16px}
   .mbox .row{flex-wrap:wrap}.mbox .row button{min-height:44px}
 }
+
+/* ---- v11 ---- */
+/* Phone tab bar: More holds People, Notes and Settings */
+.nav button.mo{display:none}
+.nav button .dot{position:absolute;top:6px;right:calc(50% - 16px);width:7px;height:7px;border-radius:50%;background:var(--bad)}
+@media(max-width:760px){.nav button.x{display:none}.nav button.mo{display:flex;flex:1}.nav button{font-size:11px;letter-spacing:0}}
+.morel{display:grid;gap:8px;align-content:start}
+.morel button{justify-content:flex-start;gap:12px;min-height:52px;font-size:15px;padding:10px 14px}.morel button.on{border-color:var(--accent);color:var(--accent)}
+.morel .pill{margin-left:auto}
+/* Floating + hides while you scroll down a list, and comes back when you scroll up */
+@media(max-width:760px){.top>.primary{transition:transform .2s,opacity .2s}body.fab-off .top>.primary{transform:translateY(140px);opacity:0;pointer-events:none}}
+/* Comfortable tap targets on touch screens */
+@media(pointer:coarse){button.link.more{min-height:44px;padding:0 12px}.tabs button{min-height:36px;padding:4px 12px;font-size:13px}.chip{min-height:34px;padding:4px 12px}.pager button{min-height:44px}}
+@media(max-width:760px){.banner{padding:9px 12px;gap:8px}.banner span{flex:1 1 100%}}
+/* Money in/out switch in the payment form */
+.seg2{display:flex;gap:2px;background:var(--wk);padding:3px;border-radius:10px}
+.seg2 label{flex:1;position:relative;cursor:pointer}
+.seg2 input{position:absolute;opacity:0;pointer-events:none}
+.seg2 span{display:flex;align-items:center;justify-content:center;min-height:38px;border-radius:8px;color:var(--ink2);font-weight:500}
+.seg2 input:checked+span{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(20,24,40,.12)}
+.seg2 input:focus-visible+span{outline:2px solid var(--accent)}
+.whoc{margin-top:-4px;flex-wrap:wrap;gap:6px}
+details.split summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:13px;padding:4px 0}
+details.split[open] summary{margin-bottom:6px}
+/* Payments list: one header per day with its total */
+.tbl tr.dgrp td{background:var(--wk);font-size:12px;font-weight:600;color:var(--ink2);padding:6px 10px;cursor:default}
+.tbl tr.dgrp td{display:table-cell}.tbl tr.dgrp td span+span{margin-left:12px;font-weight:500;color:var(--mute)}.tbl tr.dgrp td span.ok{color:var(--good)}
+.txt.grp .dcol{display:none}
+.txt td.amt small{display:block;font-weight:400;color:var(--mute);font-size:11px}
+@media(hover:hover){.txt select{border-color:transparent;background-color:transparent}.txt tr:hover select,.txt select:focus{border-color:var(--line2);background-color:var(--card)}}
+/* Laptop dashboard: on short windows the page scrolls instead of squeezing the cards */
+@media(min-width:1101px) and (max-height:820px){main.fit{overflow:auto;display:block}main.fit>*+*{margin-top:14px}.dash{grid-template-rows:330px 420px}}
+/* Statement coverage and regular payments */
+.cov{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:12px}
+.cov li.gap{color:var(--warn)}.cov li.ok{color:var(--mute)}
+.reg .amt small{display:block;color:var(--mute);font-size:11px;font-weight:400}
+/* Dark mode follows the phone or computer setting */
+@media(prefers-color-scheme:dark){
+  :root{color-scheme:dark;--bg:#11131a;--card:#1b1e28;--ink:#e8eaf2;--ink2:#c3c7d4;--mute:#9298a8;--line:#2a2e3b;--line2:#383d4d;--accent:#8577ff;--accent-d:#9a8eff;--accent-2:#272447;--bar:#7a6ff0;--good:#34c48b;--good-bg:#15291f;--bad:#ff6b72;--bad-bg:#33191c;--warn:#f0a43c;--wk:#232734;--shadow:0 1px 2px rgba(0,0,0,.3)}
+  .banner,.pill,.tag,.filters .chip{color:#cfc8ff}
+  button.danger{border-color:#6a2b30}
+  .il i{background:var(--card)}
+  .tbl tbody tr:hover td{background:#20232f}
+  .drop{background:#171a23}
+  #toast{background:#2c3142;color:#fff}
+  .lc-dot{border-color:var(--card)}.lc-dot.sel{background:var(--card)}
+  .lc .l-prev{stroke:#545b70}.lc-leg .k2::before{border-color:#545b70}
+  .lc-lab.bud{color:var(--warn)}
+  .chip.on small{color:#e0dcff}
+  .scrim{background:rgba(0,0,0,.55)}
+  input,select,textarea{background-color:var(--card)}
+}
 </style></head><body>
 <div class="app">
   <aside class="side">
     <div class="brand"><i>₹</i>Mole</div>
     <nav class="nav" id="nav"></nav>
-    <div class="foot"><svg class="i" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span id="footTxt">Your data stays on this device. Bank reference numbers are never stored.</span></div>
+    <div class="foot"><svg class="i" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span id="footTxt">Your data stays on this device. Bank reference numbers are removed on import.</span></div>
   </aside>
   <div class="mainwrap">
     <header class="top">
@@ -373,7 +425,7 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
 <div id="drawer" class="scrim" hidden></div>
 <div id="modal" class="scrim" hidden></div>
 <div id="toast" role="status"></div>
-<input type="file" id="fi" hidden>
+<input type="file" id="fi" multiple hidden>
 <input type="file" id="fiBackup" hidden>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
@@ -707,10 +759,12 @@ const IC={
   dl:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>',
   plus:'<path d="M12 5v14M5 12h14"/>'
 };
+IC.more='<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>';
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const KINDS={spend:'Spending',save:'Savings & investments',transfer:'Transfers (not counted)',income:'Income'};
 const PAGES=[['dash','Dashboard','Home'],['tx','Transactions','Payments'],['cats','Categories & budgets','Budgets'],['rec','Recipients','People'],['notes','Notes','Notes'],['imp','Import','Import'],['set','Settings','Settings']];
 const PERIOD_PAGES=new Set(['dash','tx','cats']);
+const MORE_PAGES=new Set(['rec','notes','set']);   // on phones these sit under More
 
 /* ---------- state ---------- */
 const blankS=()=>({vendors:[],settings:{budget:0,catBudgets:{},customCats:[],noteCats:{},accounts:[],selfNames:''},imports:[],months:{},gone:{},su:0});
@@ -832,7 +886,7 @@ function acctSelect(attrs,cur,none){return `<select ${attrs}><option value="">${
 function transferCands(){
   if(isSample())return[];
   const vm=vmap(),acct=Object.fromEntries(S.imports.map(i=>[i.id,i.acct||''])),all=allTxns(),by=Object.fromEntries(all.map(t=>[t.id,t]));
-  const L=all.map(t=>({id:t.id,d:t.d,a:t.a,dir:t.dir,desc:t.desc||'',key:t.key||'',name:nameOf(t,vm),acct:t.imp&&acct[t.imp]||'',imp:t.imp||'',rc:t.rc||[],cat:t.cat||'',nt:t.nt||0,isTransfer:CATK[catOf(t,vm)]==='transfer'}));
+  const L=all.map(t=>({id:t.id,d:t.d,a:t.orig||t.a,dir:t.dir,desc:t.desc||'',key:t.key||'',name:nameOf(t,vm),acct:t.imp&&acct[t.imp]||'',imp:t.imp||'',rc:t.rc||[],cat:t.cat||'',nt:t.nt||0,isTransfer:CATK[catOf(t,vm)]==='transfer'}));
   return C.findTransfers(L,{selfNames:selfNames()}).map(x=>({t:by[x.id],why:x.why,pair:x.pair}));
 }
 function openTr(){
@@ -1048,10 +1102,11 @@ function migrate(){
   }
   if(changed)touchAll();
 }
+const fpOf=t=>C.fp(t.orig?{...t,a:t.orig}:t);
 function addTxns(list,impId){
-  const seen=new Map(allTxns().map(t=>[C.fp(t),t]));let added=0,dup=0;const fresh=[],filled=[];
+  const seen=new Map(allTxns().map(t=>[fpOf(t),t]));let added=0,dup=0;const fresh=[],filled=[];
   for(const r of list){
-    const t={id:'t'+uid8(),ref:C.newRef(),d:r.d,a:r.a,dir:r.dir,desc:C.scrub(r.desc),h:r.h||'',key:r.key||C.extractRecipient(r.desc),vid:r.vid||'',cat:r.cat||'',note:r.note||''};
+    const t={id:'t'+uid8(),ref:C.newRef(),d:r.d,a:r.a,...(r.orig?{orig:r.orig}:{}),dir:r.dir,desc:C.scrub(r.desc),h:r.h||'',key:r.key||C.extractRecipient(r.desc),vid:r.vid||'',cat:r.cat||'',note:r.note||''};
     if(impId)t.imp=impId;
     if(Array.isArray(r.rc))t.rc=r.rc.slice(0,6);
     // Only imports are checked for repeats; two hand-added ₹20 teas on one day are both real.
@@ -1139,6 +1194,19 @@ function recurring(m){
   }
   return out.sort((p,q)=>q.a-p.a);
 }
+/* Regular payments (rent, SIPs, subscriptions): the same recipient in 3+ of the last 6 months at a steady amount */
+function regulars(){
+  const vm=vmap(),m0=today().slice(0,7),seen={};
+  for(let i=0;i<6;i++){const mk=shiftM(m0,-i);for(const t of monthTx(mk))if(t.dir==='out'&&t.vid&&vm[t.vid]&&(isSpend(t,vm)||isSave(t,vm))){const x=seen[t.vid]??={months:new Set(),amts:[],days:[],last:''};x.months.add(mk);x.amts.push(t.a);x.days.push(+t.d.slice(8));if(t.d>x.last)x.last=t.d}}
+  const out=[];
+  for(const[vid,x]of Object.entries(seen)){
+    if(x.months.size<3||x.amts.length/x.months.size>1.5)continue;
+    const a=median(x.amts);if(!x.amts.filter(v=>Math.abs(v-a)<=a*0.15).length||x.amts.filter(v=>Math.abs(v-a)<=a*0.15).length<x.amts.length*0.75)continue;
+    const dd=Math.min(28,median(x.days)),lm=x.last.slice(0,7),nm=lm<m0?m0:shiftM(lm,1),next=nm+'-'+C.pad(dd);
+    out.push({vid,n:vm[vid].name,a,day:dd,last:x.last,next,paid:lm===m0,late:lm<m0&&next<today()});
+  }
+  return out.sort((p,q)=>q.a-p.a);
+}
 const pk=(t,v)=>({t,v});
 function insights(st){
   const L=[],vm=st.vm,add=(tone,t,p,pick)=>L.push({tone,t,p,pick});
@@ -1149,8 +1217,8 @@ function insights(st){
       const left=st.budget-st.spend;
       if(st.cur){
         const remain=st.nB-st.last+1;
-        if(st.pace>st.budget*1.02)add('bad',`Heading ${inr(st.pace-st.budget)} over budget`,
-          left>0&&remain>0?`At your usual pace the month ends near ${inr(st.pace)} against ${inr(st.budget)}. Keep the next ${remain} days under ${inr(left/remain)} a day.`:`${inr(st.spend)} already spent of ${inr(st.budget)}.`);
+        if(st.pace>st.budget*1.02)add('bad',left<0?`${inr(-left)} over budget so far`:`On track to end ${inr(st.pace-st.budget)} over budget`,
+          left>0&&remain>0?`At your usual pace the month ends near ${inr(st.pace)} against ${inr(st.budget)}. Keep the next ${remain} days under ${inr(left/remain)} a day.`:`${inr(st.spend)} already spent of ${inr(st.budget)}. At your usual pace the month ends near ${inr(st.pace)}, ${inr(st.pace-st.budget)} over.`);
         else add('good','On track for your budget',`Heading for about ${inr(st.pace)} of ${inr(st.budget)}.${remain>0?` You can spend up to ${inr(left/remain)} a day.`:''}`);
       }else add(left<0?'bad':'good',left<0?`Went ${inr(-left)} over budget`:`Stayed ${inr(left)} under budget`,`Spent ${inr(st.spend)} against ${inr(st.budget)}.`);
     }else{
@@ -1248,6 +1316,7 @@ function viewWelcome(){
     <p>See where your money goes. Import a statement from your bank and Mole sorts it into categories, spots your regular payments and reads the notes you add to UPI payments, like “lunch” or “petrol”.</p>
     <div class="row"><button class="primary" data-act="go" data-v="imp">${ic('imp')}Import a statement</button><button data-act="addTx">${ic('plus')}Add an expense</button><button class="ghost" data-act="sample">Explore with sample data</button></div>
     <ul><li>${fbMode?'Your data stays on this device unless you sign in to sync across devices.':'Everything stays on this device. Nothing is uploaded anywhere.'}</li><li>Bank reference, card and account numbers are removed when you import.</li><li>Works offline and installs as an app on your computer or phone.</li></ul>
+    ${fbMode&&!syncUser?'<p class="hide-sm" style="margin:14px 0 0">Already use Mole on another device? <button class="link" data-act="signIn">Sign in to bring your data</button></p>':''}
   </div>`;
 }
 /* Running total of spending through the period, against budget pace, last period and (for the current
@@ -1274,7 +1343,7 @@ function lineChart(st){
   if(end){
     const so=st.cur?' so far':'';
     if(bud&&!yr){const pace=Math.max(st.pace||0,cum[end]);
-      pill=st.cur?(pace>bud*1.02?`<span class="pill bad">Heading ${inr(pace-bud)} over budget</span>`:'<span class="pill good">On track for budget</span>')
+      pill=st.cur?(cum[end]>bud?`<span class="pill bad">${inr(cum[end]-bud)} over budget so far</span>`:pace>bud*1.02?`<span class="pill bad">On track to end ${inr(pace-bud)} over</span>`:'<span class="pill good">On track for budget</span>')
         :`<span class="pill ${cum[n]>bud?'bad':'good'}">${inr(Math.abs(cum[n]-bud))} ${cum[n]>bud?'over':'under'} budget</span>`}
     else if(bud){const d=cum[end]-bud*(end-s0)/(n-s0);pill=Math.abs(d)<1?'<span class="pill good">On budget pace</span>':`<span class="pill ${d>0?'bad':'good'}">${inr(Math.abs(d))} ${d>0?'over':'under'} budget pace</span>`}
     else if(hasPrev){const d=cum[end]-pc[end];pill=`<span class="pill ${d>0?'bad':'good'}">${inr(Math.abs(d))} ${d>0?'more':'less'} than ${prevName.toLowerCase()}${so}</span>`}
@@ -1320,7 +1389,7 @@ function viewDash(){
     yr?['Busiest month',st.act.length?MONTHS[st.act.reduce((a,b)=>st.daily[b]>st.daily[a]?b:a,st.act[0])-1]:'—',st.act.length?inr(Math.max(...st.act.map(b=>st.daily[b]))):'','#e08a2c',st.act.length?pk('month',st.act.reduce((a,b)=>st.daily[b]>st.daily[a]?b:a,st.act[0])):null]
       :['Typical day',inr(st.typ),st.maxDay?'heaviest '+dayLabel(st.maxDay):'average '+inr(st.avgDay),'#e08a2c',st.maxDay?pk('date',st.maxDay):null],
     st.budget?(yr?['Months over budget',`${st.act.filter(b=>st.daily[b]>st.budget).length} of ${st.act.length}`,inr(st.budget)+' a month','#e0464e']
-      :st.cur?['Safe to spend per day',left>0&&remDays?inr(left/remDays):'₹0',`${inr(Math.max(left,0))} left of ${inr(st.budget)}`,'#e0464e']
+      :st.cur?(left>0?['Safe to spend per day',remDays?inr(left/remDays):'₹0',`${inr(left)} left of ${inr(st.budget)}`,'#e0464e']:['Over budget by',inr(-left),`${inr(st.spend)} spent of ${inr(st.budget)}`,'#e0464e'])
       :['Budget',inr(st.budget),left>=0?inr(left)+' under':inr(-left)+' over','#e0464e']):['Budget','Not set',setBud,'#e0464e']
   ];
   const cols=[];
@@ -1391,8 +1460,8 @@ function catOptions(cur,autoLabel){
 }
 
 /* Transactions */
-function txRows(){
-  const vm=vmap(),F=V.tx,q=F.q.trim().toLowerCase().replace(/[₹,]/g,'');
+function txRows(o){
+  const vm=vmap(),F=o?{...V.tx,...o}:V.tx,q=F.q.trim().toLowerCase().replace(/[₹,]/g,'');
   let tx=F.allTime?dataTxns():periodTx(periodKey());
   if(F.date)tx=tx.filter(t=>t.d===F.date);
   if(F.rid)tx=tx.filter(t=>ridOf(t,vm)===F.rid);
@@ -1415,9 +1484,13 @@ function viewTx(){
   const chips=[F.allTime&&['allTime','All dates'],F.date&&['date',dayLabel(F.date)],F.rid&&['rid',ridName(F.rid)],F.tag&&['tag','Note “'+F.tag+'”'],F.small&&['small','Under ₹200'],F.kind&&['kind',{spend:'Spending only',income:'Money in',kept:'Income and savings'}[F.kind]],F.cat&&['cat',F.cat],F.dir!=='all'&&['dir',F.dir==='out'?'Money out':'Money in'],F.q&&['q','“'+F.q+'”']].filter(Boolean);
   const allOn=pg.length>0&&pg.every(t=>F.sel.has(t.id));
   const where=F.allTime?'all dates':V.period==='year'?periodKey():mName(V.month);
+  // A typed search also counts matches in other months, so an old payment is one tap away
+  const wide=F.q.trim()&&!F.allTime&&!F.date?txRows({allTime:true}).length:0,more=wide>rows.length?wide:0;
+  const sp=rows.filter(t=>isSpend(t,vm)).reduce((s,t)=>s+t.a,0);
+  const dayTot={};for(const t of rows){const x=dayTot[t.d]??={o:0,i:0};if(isSpend(t,vm))x.o+=t.a;else if(t.dir==='in'&&isIncome(t,vm))x.i+=t.a}
   return `${F.from==='dash'?'<div style="margin-bottom:10px"><button class="ghost sm" data-act="go" data-v="dash">‹ Back to dashboard</button></div>':''}<div class="card">
     <div class="toolbar">
-      <input type="search" id="txq" data-in="txq" placeholder="Search recipient, note, category or amount" value="${h(F.q)}" autocomplete="off">
+      <input type="search" id="txq" data-in="txq" placeholder="Search payments" aria-label="Search by recipient, note, category or amount" value="${h(F.q)}" autocomplete="off">
       <button class="only-sm" data-act="txFilters">${ic('filter')}Filters${(F.dir!=='all')+!!F.cat?` (${(F.dir!=='all')+!!F.cat})`:''}</button>
       <div class="tfil${F.showF?' open':''}"><select data-ch="txDir" aria-label="Money in or out"><option value="all">Money in and out</option><option value="out"${selA(F.dir,'out')}>Money out</option><option value="in"${selA(F.dir,'in')}>Money in</option></select>
       <select data-ch="txCat" aria-label="Category">${catOptions(F.cat,'All categories')}</select>
@@ -1425,18 +1498,18 @@ function viewTx(){
       <button data-act="addTx" class="hide-sm">${ic('plus')}Add</button>
     </div>
     ${chips.length?`<div class="filters"><span class="muted">Showing</span>${chips.map(([k,l])=>`<button class="chip" data-act="unfilter" data-v="${k}" title="Remove this filter">${h(l)} ${ic('x')}</button>`).join('')}<button class="link" data-act="clearFilters">Clear all</button></div>`:''}
-    <div class="summary">${F.kind==='kept'&&!F.allTime?(()=>{const st=stats();return `<span>${inr(st.income)} in − ${inr(st.spend)} spent = <b>${inr(st.income-st.spend)}</b> kept${st.saved?`, ${inr(st.saved)} of it invested`:''}</span>`})():''}<span><b>${plural(rows.length,'transaction')}</b> in ${h(where)}</span><span>Out <b>${inr(so)}</b></span><span>In <b class="ok">${inr(si)}</b></span></div>
+    <div class="summary">${F.kind==='kept'&&!F.allTime?(()=>{const st=stats();return `<span>${inr(st.income)} in − ${inr(st.spend)} spent = <b>${inr(st.income-st.spend)}</b> kept${st.saved?`, ${inr(st.saved)} of it invested`:''}</span>`})():''}<span><b>${plural(rows.length,'transaction')}</b> in ${h(where)}</span><span>Out <b>${inr(so)}</b>${Math.round(sp)!==Math.round(so)&&so?` <span class="muted">(${inr(sp)} spending, ${inr(so-sp)} investments and transfers)</span>`:''}</span><span>In <b class="ok">${inr(si)}</b></span>${more?`<button class="link" data-act="txAll">Search all months (${more})</button>`:''}</div>
     ${F.sel.size?`<div class="bulk"><b>${F.sel.size} selected</b><select data-ch="bulkCat" aria-label="Set category for selected"><option value="">Set category…</option><option value="__auto">Automatic</option>${allCats().map(c=>`<option>${h(c.n)}</option>`).join('')}</select><button class="danger sm" data-act="bulkDel">${ic('trash')}Delete</button><button class="ghost sm" data-act="selNone">Clear selection</button></div>`:''}
-    ${rows.length?`<table class="tbl txt"><thead><tr><th class="cs"><input type="checkbox" data-ch="selPage"${allOn?' checked':''} aria-label="Select all on this page"></th><th>Date</th><th>Recipient</th><th class="hide-sm">Category</th><th class="amt">Amount</th></tr></thead><tbody>
-    ${pg.map((t,i)=>{const g=tagOf(t),c=catOf(t,vm),sub=t.note&&t.note!==g?t.note:t.desc,grp=(F.sort==='new'||F.sort==='old')&&(!i||pg[i-1].d!==t.d);return `${grp?`<tr class="dgrp only-sm"><td colspan="5">${h(dayLabel(t.d))}</td></tr>`:''}<tr data-act="row" data-id="${h(t.id)}" class="${t.dir}${F.sel.has(t.id)?' sel':''}" tabindex="0">
+    ${rows.length?`<table class="tbl txt${F.sort==='new'||F.sort==='old'?' grp':''}"><thead><tr><th class="cs"><input type="checkbox" data-ch="selPage"${allOn?' checked':''} aria-label="Select all on this page"></th><th class="dcol">Date</th><th>Recipient</th><th class="hide-sm">Category</th><th class="amt">Amount</th></tr></thead><tbody>
+    ${pg.map((t,i)=>{const g=tagOf(t),c=catOf(t,vm),sub=t.note&&t.note!==g?t.note:'',grp=(F.sort==='new'||F.sort==='old')&&(!i||pg[i-1].d!==t.d),dt=grp?dayTot[t.d]:null;return `${grp?`<tr class="dgrp"><td colspan="5"><span>${h(dayLabel(t.d))}</span>${dt.o?`<span>${inr(dt.o)} spent</span>`:''}${dt.i?`<span class="ok">+${inr(dt.i)}</span>`:''}</td></tr>`:''}<tr data-act="row" data-id="${h(t.id)}" class="${t.dir}${F.sel.has(t.id)?' sel':''}" tabindex="0"${t.desc?` title="${h(t.desc)}"`:''}>
       <td class="cs"><input type="checkbox" data-ch="selRow" data-id="${h(t.id)}"${F.sel.has(t.id)?' checked':''} aria-label="Select"></td>
       <td class="dcol">${+t.d.slice(8)} ${M3(+t.d.slice(5,7))}${F.allTime||V.period==='year'?` <span class="muted">${t.d.slice(2,4)}</span>`:''}<small>${DOW[new Date(t.d+'T00:00').getDay()]}</small></td>
       <td><b>${h(nameOf(t,vm))}</b>${g?`<span class="tag">${h(g)}</span>`:''}<small class="desc">${h(sub)}</small><small class="only-sm">${F.sort==='big'||F.sort==='small'?h(+t.d.slice(8)+' '+M3(+t.d.slice(5,7)))+' · ':''}${h(c)}</small></td>
       <td class="hide-sm"><select data-ch="txCat1" data-id="${h(t.id)}" aria-label="Category">${catOptions(t.cat,'Auto · '+catOf({...t,cat:''},vm))}</select></td>
-      <td class="amt">${t.dir==='in'?'+':'−'}${inr(t.a,1)}<small class="hide-sm">${c==='Uncategorised'?'<span class="warn">no category</span>':''}</small></td></tr>`}).join('')}
+      <td class="amt">${t.dir==='in'?'+':'−'}${inr(t.a,1)}${t.orig?`<small>your share of ${inr(t.orig,1)}</small>`:''}<small class="hide-sm">${c==='Uncategorised'?'<span class="warn">no category</span>':''}</small></td></tr>`}).join('')}
     </tbody></table>
     <div class="pager"><span>${F.page*PER+1}–${F.page*PER+pg.length} of ${rows.length.toLocaleString('en-IN')}</span>${pages>1?`<div class="row"><button class="sm" data-act="txPage" data-v="-1"${F.page?'':' disabled'}>‹ Previous</button><span>Page ${F.page+1} of ${pages}</span><button class="sm" data-act="txPage" data-v="1"${F.page<pages-1?'':' disabled'}>Next ›</button></div>`:''}</div>`
-    :`<div class="empty">No transactions match.${chips.length?' <button class="link" data-act="clearFilters">Clear filters</button>':''}</div>`}
+    :`<div class="empty">${more?`Nothing in ${h(where)} matches. <button class="link" data-act="txAll">Search all months (${more})</button>`:`No transactions match.${chips.length?' <button class="link" data-act="clearFilters">Clear filters</button>':''}`}</div>`}
   </div>`;
 }
 
@@ -1452,8 +1525,10 @@ function viewCats(){
   return `<div class="stack">
   <div class="card"><h2>Monthly spending budget<span class="hint">${h(per)}</span></h2>
     <form class="row" data-sub="saveBudget"><span class="muted">₹</span><input class="grow" style="max-width:200px" name="b" type="number" min="0" step="500" inputmode="numeric" value="${set.budget||''}" placeholder="e.g. 40000" aria-label="Monthly budget"><button class="primary">Save budget</button>${set.budget?'<button type="button" class="ghost" data-act="clearBudget">Remove</button>':''}</form>
-    ${st.budget?`<div style="margin-top:14px"><div class="row" style="justify-content:space-between;margin-bottom:6px"><span><b>${inr(st.spend)}</b> spent of ${inr(bud)}</span><span class="${pct>1?'warn':'muted'}">${pct>1?inr(st.spend-bud)+' over':inr(bud-st.spend)+' left'}</span></div>${prog(st.spend,bud)}</div>`:'<p class="hint" style="margin:10px 0 0">Everything you count as spending: food, rent, shopping and so on. Investments and transfers between your own accounts are not counted.</p>'}
+    ${st.budget?`<div style="margin-top:14px"><div class="row" style="justify-content:space-between;margin-bottom:6px"><span><b>${inr(st.spend)}</b> spent of ${inr(bud)}</span><span class="${pct>1?'warn':'muted'}">${pct>1?inr(st.spend-bud)+' over'+(st.cur?' so far':''):inr(bud-st.spend)+' left'}</span></div>${prog(st.spend,bud)}${st.cur&&!st.yr&&st.pace>st.spend?`<p class="hint" style="margin:8px 0 0">At your usual pace the month ends near ${inr(st.pace)}${st.pace>bud?`, ${inr(st.pace-bud)} over`:`, ${inr(bud-st.pace)} under`}.</p>`:''}</div>`:'<p class="hint" style="margin:10px 0 0">Everything you count as spending: food, rent, shopping and so on. Investments and transfers between your own accounts are not counted.</p>'}
   </div>
+  ${(()=>{const R=isSample()?[]:regulars();if(!R.length)return '';const tot=R.reduce((s,r)=>s+r.a,0);
+    return `<div class="card reg"><h2>Regular payments<span class="hint">${inr(tot)} a month · found from the last 6 months</span></h2><table class="tbl"><tbody>${R.map(r=>`<tr data-act="regPay" data-v="${h(r.vid)}"><td><b>${h(r.n)}</b><small>usually around the ${r.day}${r.day%10<4&&r.day%10>0&&!(r.day>10&&r.day<14)?['st','nd','rd'][r.day%10-1]:'th'} · last paid ${h(fmtD(r.last))}</small></td><td class="amt">${inr(r.a)}<small>${r.paid?'paid this month':r.late?`<span class="warn">due ${h(fmtD(r.next))}</span>`:'next around '+h(fmtD(r.next))}</small></td></tr>`).join('')}</tbody></table></div>`})()}
   <div class="card"><h2>Categories<span class="hint">Budgets are per month. Leave a budget empty if you don’t need one.</span></h2>
     <table class="tbl ctbl"><thead><tr><th>Category</th><th class="amt">Payments</th><th class="amt">${st.yr?'This year':'This month'}</th><th>Monthly budget</th><th style="width:22%">Used</th><th></th></tr></thead><tbody>
     ${Object.entries(KINDS).map(([k,l])=>{const cs=allCats().filter(c=>c.k===k).sort((a,b)=>((tot[b.n]||{}).s||0)-((tot[a.n]||{}).s||0));
@@ -1536,6 +1611,14 @@ function importsList(){
   const meta=Object.fromEntries(S.imports.map(i=>[i.id,i]));
   return Object.values(by).map(x=>({...x,name:meta[x.id]?meta[x.id].name:'Earlier import',at:meta[x.id]?meta[x.id].at:'',acct:meta[x.id]&&meta[x.id].acct||''})).sort((a,b)=>a.id<b.id?1:-1);
 }
+/* Which dates each account's statements cover, and the gaps between them (over 5 days) */
+function coverage(list,acct){
+  const R=list.filter(x=>x.acct===acct).map(x=>[x.from,x.to]).sort((a,b)=>a[0]<b[0]?-1:1);if(!R.length)return '<ul class="cov"><li class="gap">No statements imported for this account yet</li></ul>';
+  const day=d=>Date.parse(d+'T00:00:00Z')/864e5,M=[];for(const r of R){const l=M[M.length-1];if(l&&day(r[0])-day(l[1])<=5){if(r[1]>l[1])l[1]=r[1]}else M.push([...r])}
+  const gaps=[];for(let i=1;i<M.length;i++){const a=new Date(Date.parse(M[i-1][1]+'T00:00:00Z')+864e5).toISOString().slice(0,10),b=new Date(Date.parse(M[i][0]+'T00:00:00Z')-864e5).toISOString().slice(0,10);gaps.push(`<li class="gap">Missing ${h(fmtD(a))} – ${h(fmtD(b))}</li>`)}
+  const old=day(today())-day(M[M.length-1][1]);
+  return `<ul class="cov"><li class="ok">Statements cover ${h(fmtD(M[0][0]))} – ${h(fmtD(M[M.length-1][1]))}</li>${gaps.join('')}${old>35?`<li class="gap">Nothing since ${h(fmtD(M[M.length-1][1]))}: import a newer statement</li>`:''}</ul>`;
+}
 function prepImport(rows,label){
   let hd=C.findHeader(rows);const mapUI=!hd;
   if(!hd){const w=Math.max(1,...rows.slice(0,10).map(r=>r.length));hd={hi:0,map:{date:0,desc:Math.min(1,w-1),debit:-1,credit:-1,amount:Math.min(2,w-1),type:-1}}}
@@ -1545,7 +1628,7 @@ function viewImp(){
   const P=V.imp,D=V.impDone,list=importsList(),manual=allTxns().filter(t=>!t.imp).length;
   let left='';
   if(P){
-    const tx=C.buildTxns(P.rows,P.hd.hi,P.hd.map),seen=new Map(allTxns().map(t=>[C.fp(t),t])),dup=tx.filter(t=>seen.has(C.fp(t))).length,
+    const tx=C.buildTxns(P.rows,P.hd.hi,P.hd.map),seen=new Map(allTxns().map(t=>[fpOf(t),t])),dup=tx.filter(t=>seen.has(C.fp(t))).length,
       fill=tx.filter(t=>{const o=seen.get(C.fp(t));return o&&!o.rc&&t.rc&&t.rc.length}).length;
     const out=tx.filter(t=>t.dir==='out'),inn=tx.filter(t=>t.dir==='in'),ds=tx.map(t=>t.d).sort(),fresh=tx.length-dup;
     const hdr=P.rows[P.hd.hi]||[],bal=C.closingBalance(P.rows,P.hd.hi,P.hd.map);
@@ -1560,14 +1643,14 @@ function viewImp(){
       ${tx.length?`<table class="tbl" style="margin-top:10px"><thead><tr><th>Date</th><th>Recipient</th><th class="amt">Amount</th></tr></thead><tbody>${tx.slice(0,8).map(t=>`<tr class="${t.dir}" style="cursor:default"><td>${h(fmtD(t.d))}</td><td><b>${h(C.title(t.key))}</b><small>${h(t.desc)}</small></td><td class="amt">${t.dir==='in'?'+':'−'}${inr(t.a,1)}</td></tr>`).join('')}</tbody></table>${tx.length>8?`<p class="hint">and ${tx.length-8} more</p>`:''}`:''}
       <p class="hint">Reference, card and account numbers are removed before anything is saved. Only a one-way code of each reference number is kept, to spot a transfer that shows up in two of your statements.</p>
       ${!P.acct&&(fresh||bal)?'<p class="warn" style="margin:12px 0 0">Pick the account first.</p>':''}
-      <div class="row" style="margin-top:12px">${fresh?`<button class="primary" data-act="doImport"${P.acct?'':' disabled'}>Import ${plural(fresh,'transaction')}</button>`:fill?`<button class="primary" data-act="doImport"${P.acct?'':' disabled'}>Add transaction numbers to ${plural(fill,'payment')}</button>`:bal?`<button class="primary" data-act="impBal"${P.acct?'':' disabled'}>Update balance</button>`:'<button class="primary" disabled>Nothing new to import</button>'}<button data-act="cancelImp">Cancel</button></div></div>`;
+      <div class="row" style="margin-top:12px">${P.qi?`<span class="pill" style="align-self:center">File ${P.qi} of ${V.fqN}</span>`:''}${fresh?`<button class="primary" data-act="doImport"${P.acct?'':' disabled'}>Import ${plural(fresh,'transaction')}</button>`:fill?`<button class="primary" data-act="doImport"${P.acct?'':' disabled'}>Add transaction numbers to ${plural(fill,'payment')}</button>`:bal?`<button class="primary" data-act="impBal"${P.acct?'':' disabled'}>Update balance</button>`:'<button class="primary" disabled>Nothing new to import</button>'}${V.fq&&V.fq.length?'<button data-act="skipImp">Skip this file</button><button class="ghost" data-act="cancelImp">Stop</button>':'<button data-act="cancelImp">Cancel</button>'}</div></div>`;
   }else if(D){
-    left=`<div class="card"><h2>Imported ${plural(D.added,'transaction')}</h2>
+    left=`<div class="card"><h2>Imported ${plural(D.added,'transaction')}${D.files>1?` from ${D.files} files`:''}</h2>
       <p style="margin:0 0 10px">${D.filled?`Added transaction numbers to ${plural(D.filled,'payment')} already in Mole. `:''}${D.auto?`${plural(D.auto,'payment')} between your own accounts moved to Transfers. `:''}${D.bal?`${h(D.bal)} `:''}${D.dup?plural(D.dup,'repeat')+' skipped. ':''}${D.made?`Found ${plural(D.made,'regular recipient')} and saved them so future imports match automatically.`:''}</p>
       ${D.need?`<p class="banner" style="margin:0 0 12px">${plural(D.need,'recipient')} still need a category. Sorting the biggest ones makes your breakdown much more accurate.</p>`:''}
       <div class="row"><button class="primary" data-act="go" data-v="dash">See dashboard</button>${D.need?'<button data-act="needRec">Sort recipients</button>':''}<button class="ghost" data-act="impAgain">Import another file</button></div></div>`;
   }else{
-    left=`<div class="card"><div class="drop" id="drop">${ic('imp')}<h3>Import your bank statement</h3><p class="muted" style="margin:0 0 14px">PDF, Excel or CSV from your bank or UPI app. On a computer you can also drag the file here.</p><button class="primary" data-act="pickFile">${ic('file')}Choose a file</button></div>
+    left=`<div class="card"><div class="drop" id="drop">${ic('imp')}<h3>Import your bank statement</h3><p class="muted" style="margin:0 0 14px">PDF, Excel or CSV from your bank or UPI app. You can pick several at once. On a computer you can also drag them here.</p><button class="primary" data-act="pickFile">${ic('file')}Choose files</button></div>
       <details style="margin-top:14px"><summary class="link" style="cursor:pointer">Or paste the statement text</summary><textarea id="pasteTa" rows="6" placeholder="Paste the rows here, including the heading row" style="margin:10px 0"></textarea><button data-act="readPaste">Read pasted text</button></details></div>`;
   }
   return `<div class="grid2"><div class="stack">${left}
@@ -1576,7 +1659,7 @@ function viewImp(){
       <li>PDF statements work if they’re downloaded from net banking. Scanned or password-protected PDFs can’t be read; use the Excel or CSV version for those.</li>
       <li>Overlapping statements are safe. Payments already in Mole are skipped.</li>
       <li>Some banks limit a download to a few months. Import each file and they join up.</li></ul></div></div>
-    ${accounts().length?`<div class="card" id="accts"><h2>Your bank accounts<span class="hint">From the newest statement of each</span></h2><table class="tbl"><tbody>${accounts().map(a=>`<tr style="cursor:default"><td><b>${h(a.name)}</b><small>${a.balD?'as of '+h(fmtD(a.balD)):'No balance yet: import a statement with a balance column'}</small></td><td class="amt">${a.balD?inr(a.bal,1):'—'}</td><td class="acts"><button class="sm" data-act="acRen" data-v="${h(a.id)}">Rename</button></td></tr>`).join('')}</tbody></table></div>`:''}
+    ${accounts().length?`<div class="card" id="accts"><h2>Your bank accounts<span class="hint">Balance from the newest statement of each</span></h2><table class="tbl"><tbody>${accounts().map(a=>`<tr style="cursor:default"><td><b>${h(a.name)}</b><small>${a.balD?'as of '+h(fmtD(a.balD)):'No balance yet: import a statement with a balance column'}</small>${coverage(list,a.id)}</td><td class="amt">${a.balD?inr(a.bal,1):'—'}</td><td class="acts"><button class="sm" data-act="acRen" data-v="${h(a.id)}">Rename</button></td></tr>`).join('')}</tbody></table></div>`:''}
     <div class="card"><h2>Import history<span class="hint">${manual?plural(manual,'transaction')+' added by hand':''}</span></h2>
       ${list.length?`<table class="tbl" id="imph"><thead><tr><th>File</th><th>Account</th><th>Dates</th><th class="amt">Rows</th><th></th></tr></thead><tbody>${list.map(x=>`<tr style="cursor:default"><td class="f"><b>${h(x.name)}</b><small>${x.at?'imported '+h(fmtD(x.at)):''}</small></td><td class="ac">${acctSelect(`data-ch="impSetAcct" data-v="${h(x.id)}" aria-label="Account"`,x.acct,'Not set')}</td><td class="dt">${h(fmtD(x.from))} – ${h(fmtD(x.to))}</td><td class="amt n">${x.n}<span class="only-sm"> ${x.n===1?'row':'rows'}</span></td><td class="acts"><button class="sm danger" data-act="rmImp" data-v="${h(x.id)}">Remove</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">No imports yet.</p>'}
     </div></div>`;
@@ -1600,9 +1683,9 @@ function viewSet(){
       <p class="hint" style="margin:6px 0 0">Payments to or from this name are moved to Transfers automatically. Used to spot money you move between your own accounts, so it isn’t counted as spending or income. Separate different spellings with commas.</p></div>
     <div class="card"><h2>Delete everything</h2><p class="muted" style="margin:0 0 12px">Removes all transactions, recipients, notes and budgets from this device${fbMode&&syncUser?' and your account':''}.</p><div><button class="danger" data-act="wipe"${tx.length?'':' disabled'}>${ic('trash')}Delete all data</button></div></div>
   </div><div class="stack">
-    <div class="card"><h2>App</h2>${standalone?'<p style="margin:0">Mole is installed and works offline.</p>':installEv?'<p style="margin:0 0 12px">Install Mole to open it from your Start menu, dock or home screen. It works offline.</p><div><button class="primary" data-act="install">Install app</button></div>':'<p class="muted" style="margin:0">To install, use the install icon at the right of the address bar in Chrome or Edge. On Android, open the ⋮ menu and choose “Add to Home screen”.</p>'}</div>
+    <div class="card"><h2>App</h2>${standalone?'<p style="margin:0">Mole is installed and works offline.</p>':installEv?'<p style="margin:0 0 12px">Install Mole to open it from your Start menu, dock or home screen. It works offline.</p><div><button class="primary" data-act="install">Install app</button></div>':(IOS?'<p style="margin:0 0 8px"><b>On iPhone or iPad:</b> open Mole in <b>Safari</b>, tap <b>Share</b> (the square with an arrow), then <b>Add to Home Screen</b>.</p><p class="muted" style="margin:0">Then open Mole from its icon and sign in to bring your data.</p>':'<p class="muted" style="margin:0">On a computer, use the install icon at the right of the address bar in Chrome or Edge. On Android, open the ⋮ menu and choose “Add to Home screen”. On iPhone, open Mole in Safari, tap Share, then “Add to Home Screen”.</p>')}</div>
     <div class="card"><h2>Privacy</h2><ul class="muted" style="margin:0;padding-left:18px;display:grid;gap:6px">
-      <li>${fbMode&&syncUser?'Your statements are read inside this browser. Only the cleaned transactions are saved to your account.':'Mole has no server. Your statements are read inside this browser and never uploaded.'}</li>
+      <li>${fbMode?(syncUser?'Your statement files are read inside this browser and never uploaded. Only the cleaned transactions are saved to your account, so your devices stay in sync.':'Your statement files are read inside this browser and never uploaded. Until you sign in, everything stays on this device. Once you sign in, the cleaned transactions are saved to your account so your devices stay in sync.'):'Mole has no server. Your statements are read inside this browser and never uploaded.'}</li>
       <li>UPI reference numbers, UTRs, card and account numbers are removed on import. Each transaction gets a random reference instead.</li>
       <li>A short one-way code of each original line is kept, only to recognise a statement you import twice.</li>
       <li>A short one-way code of each payment's bank reference number is kept, only to match a transfer that appears in two of your statements. The number itself is never kept.</li>
@@ -1619,6 +1702,7 @@ function uncatCount(){
   for(const t of allTxns())if(t.dir==='out'&&catOf(t,vm)==='Uncategorised'){const r=ridOf(t,vm);if(r)s.add(r)}
   return s.size;
 }
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const isSm=()=>matchMedia('(max-width:760px)').matches,TAP=matchMedia('(hover:none)').matches?'Tap':'Click';
 let navX=null;
 function periodOptions(){
@@ -1631,7 +1715,8 @@ function render(){
   const ae=document.activeElement,fid=ae&&ae.id&&main.contains(ae)?ae.id:'',caret=fid&&ae.selectionStart!=null?[ae.selectionStart,ae.selectionEnd]:null;
   const keep={};$$('[data-keep]',main).forEach(el=>keep[el.dataset.keep]=el.scrollTop);
   const n=uncatCount(),page=PAGES.find(p=>p[0]===V.page)||PAGES[0];
-  $('#nav').innerHTML=PAGES.map(([id,l,s])=>`<button data-act="go" data-v="${id}" class="${V.page===id?'on':''}"${V.page===id?' aria-current="page"':''}>${ic(id)}<span class="f">${l}</span><span class="s">${s}</span>${id==='rec'&&n?`<span class="badge" title="${n} without a category">${n>99?'99+':n}</span>`:''}</button>`).join('');
+  $('#nav').innerHTML=PAGES.map(([id,l,s])=>`<button data-act="go" data-v="${id}" class="${V.page===id?'on':''}${MORE_PAGES.has(id)?' x':''}"${V.page===id?' aria-current="page"':''}>${ic(id)}<span class="f">${l}</span><span class="s">${s}</span>${id==='rec'&&n?`<span class="badge" title="${n} without a category">${n>99?'99+':n}</span>`:''}</button>`).join('')
+    +`<button data-act="navMore" class="mo${MORE_PAGES.has(V.page)?' on':''}" aria-label="More pages">${ic('more')}<span class="s">More</span>${n?'<span class="dot"></span>':''}</button>`;
   placeNavInd();
   $('#ptitle').textContent=page[1];document.title=page[1]+' · Mole';
   const showP=PERIOD_PAGES.has(V.page)&&(hasData()||isSample())&&!(V.page==='tx'&&V.tx.allTime);
@@ -1639,7 +1724,10 @@ function render(){
   if(showP){$$('#period [data-act="per"]').forEach(b=>b.classList.toggle('on',b.dataset.v===V.period));$('#psel').innerHTML=periodOptions()}
   let html;
   if(!ready)html=`<div class="empty">${storeNote?h(storeNote):'Loading your data…'}</div>`;
-  else html=(storeNote?`<div class="banner">${h(storeNote)}</div>`:'')+(fbMode&&!syncUser&&V.page==='dash'?`<div class="banner only-sm"><span>Sign in to keep your phone and laptop in sync.</span><button class="primary sm" data-act="signIn">Sign in</button></div>`:'')+({dash:viewDash,tx:viewTx,cats:viewCats,rec:viewRec,notes:viewNotes,imp:viewImp,set:viewSet}[V.page]||viewDash)();
+  else{const body=({dash:viewDash,tx:viewTx,cats:viewCats,rec:viewRec,notes:viewNotes,imp:viewImp,set:viewSet}[V.page]||viewDash)();
+    // One banner at a time on the dashboard: the sign-in reminder waits while another one is showing
+    const other=V.page==='dash'&&/^\s*<(div|form) class="banner/.test(body);
+    html=(storeNote?`<div class="banner">${h(storeNote)}</div>`:'')+(fbMode&&!syncUser&&V.page==='dash'&&!isSample()&&!V.siHide&&!other?`<div class="banner only-sm"><span>${hasData()?'Sign in to keep your phone and laptop in sync.':'Already use Mole on another device? Sign in to bring your data.'}</span><button class="primary sm" data-act="signIn">Sign in</button>${hasData()?'<button class="ghost sm" data-act="siHide">Not now</button>':''}</div>`:'')+body}
   main.className=(V.page==='dash'&&ready&&(hasData()||isSample())?'fit':'')+(main.classList.contains('sl-l')?' sl-l':main.classList.contains('sl-r')?' sl-r':'');
   main.innerHTML=html;
   for(const[k,v]of Object.entries(keep)){const el=main.querySelector(`[data-keep="${k}"]`);if(el)el.scrollTop=v}
@@ -1649,7 +1737,7 @@ function render(){
 }
 /* Phone tab bar: the highlight glides from the last tab to the current one */
 function placeNavInd(){
-  const nav=$('#nav'),on=nav.querySelector('button.on');if(!on)return;
+  const nav=$('#nav'),on=[...nav.querySelectorAll('button.on')].find(b=>b.offsetWidth);if(!on)return;
   const ind=document.createElement('i');ind.className='nav-ind';nav.prepend(ind);
   const x=on.offsetLeft,w=on.offsetWidth;if(!w)return;
   ind.style.width=w+'px';
@@ -1661,7 +1749,7 @@ function renderFoot(){
   const el=$('#footTxt');if(!el||!fbMode)return;
   el.innerHTML=syncUser
     ?`${h(SYNC_TXT[syncState]||SYNC_TXT.connecting)}<br><small>${h(syncUser.email)}</small>`
-    :`Your data stays on this device unless you sign in to sync. Bank reference numbers are never stored.<br><button class="link" data-act="signIn">Sign in to sync</button>`;
+    :`Your data stays on this device unless you sign in to sync. Bank reference numbers are removed on import.<br><button class="link" data-act="signIn">Sign in to sync</button>`;
 }
 function go(p){
   const a=PAGES.findIndex(x=>x[0]===V.page),b=PAGES.findIndex(x=>x[0]===p);
@@ -1720,20 +1808,24 @@ function openTx(id){
   const isNew=!id,t0=id?findTxn(id):null;
   if(!isNew&&!t0){if(isSample())toast('This is sample data. Exit the sample to work with your own.');return}
   if(!isNew&&guard())return;
-  if(isNew){if(isSample()){V.sample=false;SAMPLE=null;render()}if(!canEdit())return}
+  if(isNew&&!canEdit())return;
   const vm=vmap(),t=t0||{d:today(),a:'',dir:'out',desc:'',vid:'',cat:'',note:''};
   const name=t0?nameOf(t0,vm):'',rid=t0?ridOf(t0,vm):'';
   const others=rid?allTxns().filter(x=>x.id!==t.id&&ridOf(x,vm)===rid).length:0;
   const auto=t0?catOf({...t0,cat:''},vm):'';
   const names=[...new Set(S.vendors.map(v=>v.name))].sort();
+  // Quick picks: who you paid most in the last 60 days
+  const recent=isNew?(()=>{const c={},since=C.ymd(new Date(Date.now()-60*864e5));for(const x of dataTxns())if(x.dir==='out'&&x.d>=since&&isSpend(x,vm)){const n=nameOf(x,vm);if(n&&n!=='Unknown')c[n]=(c[n]||0)+1}return Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,6).map(e=>e[0])})():[];
   openDrawer(`<div class="dhead"><h3>${isNew?'Add expense':'Edit transaction'}</h3><button class="ghost" data-act="closeDrawer" aria-label="Close">${ic('x')}</button></div>
     <form id="txf" class="dbody" data-sub="saveTx" data-id="${h(t0?t0.id:'')}">
-      <div class="two"><label class="field"><span>Amount (₹)</span><input name="a" type="number" min="0" step="0.01" inputmode="decimal" value="${h(t.a)}" required autofocus></label>
+      <div class="two"><label class="field"><span>Amount (₹)</span><input name="a" type="number" min="0" step="0.01" inputmode="decimal" value="${h(t.orig||t.a)}" required autofocus></label>
         <label class="field"><span>Date</span><input name="d" type="date" value="${h(t.d)}" required></label></div>
-      <label class="field"><span>Type</span><select name="dir"><option value="out">Money out (expense)</option><option value="in"${selA(t.dir,'in')}>Money in (income or refund)</option></select></label>
+      <div class="field"><span>Type</span><div class="seg2" role="radiogroup" aria-label="Type"><label><input type="radio" name="dir" value="out"${t.dir!=='in'?' checked':''}><span>Money out</span></label><label><input type="radio" name="dir" value="in"${t.dir==='in'?' checked':''}><span>Money in</span></label></div></div>
       <label class="field"><span>Paid to / received from</span><input name="who" list="vlist" value="${h(name)}" placeholder="e.g. Swiggy, Rahul" autocomplete="off"><datalist id="vlist">${names.map(n=>`<option value="${h(n)}">`).join('')}</datalist></label>
+      ${isNew&&recent.length?`<div class="chips whoc" aria-label="Recent">${recent.map(n=>`<button type="button" class="chip" data-act="pickWho" data-v="${h(n)}">${h(n)}</button>`).join('')}</div>`:''}
       <label class="field"><span>Category</span><select name="cat">${catOptions(t.cat,isNew?'Automatic':'Automatic · '+auto)}</select></label>
       <label class="field"><span>Note</span><input name="note" value="${h(t.note||'')}" placeholder="e.g. lunch, petrol" maxlength="60"></label>
+      <details class="split"${t.orig?' open':''}><summary>Split this payment</summary><label class="field"><span>Your share (₹)</span><input name="share" type="number" min="0" step="0.01" inputmode="decimal" value="${t.orig?h(t.a):''}" placeholder="e.g. 400 of a 1,200 dinner"></label><p class="hint" style="margin:4px 0 0">Only your share counts as spending. Leave empty to count the whole amount.</p></details>
       ${others?`<label class="check"><input type="checkbox" name="all" value="1"> Use this name and category for all ${others+1} payments to ${h(name)}, and for future imports</label>`:''}
       ${t0&&(t0.desc||t0.ref)?`<div class="raw">${t0.desc?'From your statement: '+h(t0.desc):''}${t0.ref?`${t0.desc?'<br>':''}Mole reference ${h(t0.ref)} (random, not your bank’s)`:''}</div>`:''}
     </form>
@@ -1745,19 +1837,23 @@ function saveTx(form,e){
   const d=f.get('d');if(!d)return toast('Pick a date');
   if(!canEdit())return;
   snapshot();
-  const name=String(f.get('who')||'').trim(),cat=f.get('cat')||'',note=String(f.get('note')||'').trim(),dir=f.get('dir'),amt=Math.round(Math.abs(a.v)*100)/100,all=f.get('all')==='1';
+  const name=String(f.get('who')||'').trim(),cat=f.get('cat')||'',note=String(f.get('note')||'').trim(),dir=f.get('dir')||'out',full=Math.round(Math.abs(a.v)*100)/100,all=f.get('all')==='1';
+  const sh=C.parseAmt(f.get('share')||''),share=sh&&sh.v?Math.round(Math.abs(sh.v)*100)/100:0;
+  if(share&&share>=full)return toast('Your share should be less than the full amount');
+  const amt=share||full,orig=share?full:0;
   const byName=n=>S.vendors.find(v=>v.name.toLowerCase()===n.toLowerCase());
   const vendorFor=n=>{let v=byName(n);if(!v){v={id:'v'+uid8(),name:n,cat:'',keys:[]};S.vendors.push(v)}return v};
   if(!id){
-    addTxns([{d,a:amt,dir,desc:'',key:'',vid:name?vendorFor(name).id:'',cat,note}],'');
-    toast(`Added ${inr(amt,1)}${name?' · '+name:''}${d>today()?' · dated after today':''}`,UNDO);
+    if(isSample()){V.sample=false;SAMPLE=null}
+    addTxns([{d,a:amt,orig,dir,desc:'',key:'',vid:name?vendorFor(name).id:'',cat,note}],'');
+    toast(`Added ${inr(amt,1)}${orig?' (your share of '+inr(orig,1)+')':''}${name?' · '+name:''}${d>today()?' · dated after today':''}`,UNDO);
     if(e.submitter&&e.submitter.name==='again'){render();form.reset();form.elements.d.value=d;form.elements.a.focus();return}
     closeDrawer();render();return;
   }
   const x=findTxn(id);if(!x){closeDrawer();return}
   const vm=vmap(),rid=ridOf(x,vm),oldName=nameOf(x,vm),oldM=x.d.slice(0,7);
   const wasT=CATK[catOf(x,vm)]==='transfer';
-  Object.assign(x,{d,a:amt,dir,note});
+  Object.assign(x,{d,a:amt,dir,note});if(orig)x.orig=orig;else delete x.orig;
   if(all&&rid){
     let v=ensureVendor(rid);
     if(name&&name!==oldName){const other=byName(name);if(other&&other.id!==v.id){mergeVendors(v,other);v=other}else v.name=name}
@@ -1922,11 +2018,19 @@ async function fileRows(file){
   }
   return C.parseCSV(await file.text());
 }
+/* Several statements at once: they're checked and imported one after another, each with its own account */
+function queueFiles(fs){
+  fs=fs.filter(Boolean);if(!fs.length)return;
+  if(fs.length===1&&/\.json$/i.test(fs[0].name))return handleFile(fs[0]);
+  V.fq=fs.filter(f=>!/\.json$/i.test(f.name));V.fqN=V.fq.length;V.fqSum=null;nextFile();
+}
+function nextFile(){const f=V.fq&&V.fq.shift();if(!f){V.fq=null;return false}handleFile(f);return true}
 async function handleFile(file){
   if(!file)return;if(!canEdit())return;
   if(/\.json$/i.test(file.name))return restoreFile(file);
-  try{const rows=await fileRows(file);if(!rows.length)throw new Error('That file looks empty.');V.imp=prepImport(rows,file.name);V.impDone=null;go('imp')}
-  catch(e){toast(e.message||'Could not read that file')}
+  const qi=V.fqN>1?V.fqN-(V.fq?V.fq.length:0):0;
+  try{const rows=await fileRows(file);if(!rows.length)throw new Error(`${file.name} looks empty.`);V.imp=prepImport(rows,file.name);V.imp.qi=qi;V.impDone=null;go('imp')}
+  catch(e){toast(e.message||`Could not read ${file.name}`);if(V.fq&&V.fq.length)nextFile()}
 }
 async function download(name,text,type){
   if(window.claude&&claude.use){try{const dl=await claude.use('downloads');await dl.save({filename:name,data:text});return toast('Saved '+name)}catch(e){}}
@@ -2012,12 +2116,13 @@ const ACT={
   notePay:el=>showTx({tag:el.dataset.v,allTime:true}),
   pickFile:()=>$('#fi').click(),
   readPaste:()=>{const v=($('#pasteTa')||{}).value||'';if(!v.trim())return toast('Paste your statement rows first');if(!canEdit())return;V.imp=prepImport(C.parseCSV(v),'Pasted text');render()},
-  cancelImp:()=>{V.imp=null;render()},
+  cancelImp:()=>{V.imp=null;V.fq=null;V.fqN=0;render()},
+  skipImp:()=>{V.imp=null;if(!nextFile())render()},
   impBal:()=>{
     const P=V.imp;if(!P||guard())return;if(!P.acct)return toast('Pick the account first');
     const b=C.closingBalance(P.rows,P.hd.hi,P.hd.map);if(!b)return;V.lastAcct=P.acct;
     if(!setBalance(P.acct,b)){const a=accounts().find(x=>x.id===P.acct);return toast(`Mole already has a newer balance for ${a.name} (${fmtD(a.balD)})`)}
-    V.imp=null;render();toast(`${acctName(P.acct)} balance updated: ${inr(b.v,1)} on ${fmtD(b.d)}`);
+    V.imp=null;render();toast(`${acctName(P.acct)} balance updated: ${inr(b.v,1)} on ${fmtD(b.d)}`);if(V.fq&&V.fq.length)nextFile();
   },
   acRen:async el=>{
     if(guard())return;const a=accounts().find(x=>x.id===el.dataset.v);if(!a)return;
@@ -2027,6 +2132,15 @@ const ACT={
   trHide:()=>{V.trHide=true;render()},
   nmHide:()=>{V.nmHide=true;render()},
   impAgain:()=>{V.impDone=null;V.imp=null;render()},
+  navMore:()=>{const n=uncatCount();openDrawer(`<div class="dhead"><h3>More</h3><button class="ghost" data-act="closeDrawer" aria-label="Close">${ic('x')}</button></div>
+    <div class="dbody morel">${PAGES.filter(p=>MORE_PAGES.has(p[0])).map(([id,l])=>`<button class="${V.page===id?'on':''}" data-act="goMore" data-v="${id}">${ic(id)}<span>${h(l)}</span>${id==='rec'&&n?`<span class="pill bad">${n} need a category</span>`:''}</button>`).join('')}</div>`)},
+  // The sheet's own history entry becomes the page's, so Back from that page returns to where you were
+  goMore:el=>{const p=el.dataset.v,d=$('#drawer');d.hidden=true;d.innerHTML='';document.documentElement.classList.remove('ovl');
+    try{history.replaceState({tp:p},'')}catch(e){}navPop=true;try{go(p)}finally{navPop=false}},
+  siHide:()=>{V.siHide=true;render()},
+  pickWho:el=>{const f=$('#txf');if(!f)return;f.elements.who.value=el.dataset.v;$$('.whoc .chip',f).forEach(c=>c.classList.toggle('on',c===el));f.elements.a.value||f.elements.a.focus()},
+  regPay:el=>showTx({rid:'v:'+el.dataset.v,allTime:true}),
+  txAll:()=>{V.tx.allTime=true;V.tx.page=0;render()},
   doImport:()=>{
     const P=V.imp;if(!P||!canEdit())return;
     if(!P.acct)return toast('Pick the account first');
@@ -2036,9 +2150,12 @@ const ACT={
     const b=C.closingBalance(P.rows,P.hd.hi,P.hd.map),bset=b&&setBalance(P.acct,b);V.lastAcct=P.acct;
     V.imp=null;V.sample=false;SAMPLE=null;rebuildCatk();
     const last=r.fresh.map(t=>t.d).sort().pop();if(last){V.month=last.slice(0,7);V.moved=true;V.pick=null}
-    V.impDone={added:r.added,dup:r.dup,filled:r.filled.length,made:r.made.length,need:uncatCount(),auto,bal:bset?`${acctName(P.acct)} balance on ${fmtD(b.d)}: ${inr(b.v,1)}.`:''};render();
+    const Q=V.fqN>1,z=Q?(V.fqSum??={added:0,dup:0,filled:0,made:0,auto:0,files:0}):null;
+    if(z){z.added+=r.added;z.dup+=r.dup;z.filled+=r.filled.length;z.made+=r.made.length;z.auto+=auto;z.files++}
+    V.impDone={added:z?z.added:r.added,dup:z?z.dup:r.dup,filled:z?z.filled:r.filled.length,made:z?z.made:r.made.length,files:z?z.files:1,need:uncatCount(),auto:z?z.auto:auto,bal:bset?`${acctName(P.acct)} balance on ${fmtD(b.d)}: ${inr(b.v,1)}.`:''};render();
     const ch=r.added||r.filled.length||auto;
-    toast(r.added?`Imported ${plural(r.added,'transaction')}${auto?` · ${auto} moved to Transfers`:''}`:r.filled.length?`Added transaction numbers to ${plural(r.filled.length,'payment')}${auto?` · ${auto} moved to Transfers`:''}`:'Nothing new: all of these were already in Mole',ch?UNDO:[]);
+    if(V.fq&&V.fq.length)setTimeout(nextFile,0);
+    toast(r.added?`${Q?`File ${z.files} of ${V.fqN}: `:''}Imported ${plural(r.added,'transaction')}${auto?` · ${auto} moved to Transfers`:''}`:r.filled.length?`Added transaction numbers to ${plural(r.filled.length,'payment')}${auto?` · ${auto} moved to Transfers`:''}`:'Nothing new: all of these were already in Mole',ch?UNDO:[]);
   },
   rmImp:async el=>{
     if(guard())return;const x=importsList().find(i=>i.id===el.dataset.v);if(!x)return;
@@ -2135,13 +2252,13 @@ document.addEventListener('keydown',e=>{
 $('#modal').addEventListener('mousedown',e=>{if(e.target.id==='modal')closeModal(null)});
 $('#drawer').addEventListener('mousedown',e=>{if(e.target.id==='drawer')closeDrawer()});
 $('#psel').addEventListener('change',e=>CH.psel(e.target));
-$('#fi').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';handleFile(f)});
+$('#fi').addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';queueFiles(fs)});
 $('#fiBackup').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)restoreFile(f)});
 let dragN=0;
 document.addEventListener('dragenter',e=>{if(![...(e.dataTransfer&&e.dataTransfer.types||[])].includes('Files'))return;dragN++;const d=$('#drop');if(d)d.classList.add('over')});
 document.addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;const d=$('#drop');if(d)d.classList.remove('over')}});
 document.addEventListener('dragover',e=>e.preventDefault());
-document.addEventListener('drop',e=>{e.preventDefault();dragN=0;const d=$('#drop');if(d)d.classList.remove('over');const f=e.dataTransfer.files[0];if(f){closeDrawer();handleFile(f)}});
+document.addEventListener('drop',e=>{e.preventDefault();dragN=0;const d=$('#drop');if(d)d.classList.remove('over');const fs=[...e.dataTransfer.files];if(fs.length){closeDrawer();queueFiles(fs)}});
 
 /* Install as an app (Chrome/Edge on Windows and Android) and work offline */
 function initPWA(){
@@ -2163,6 +2280,7 @@ window.addEventListener('popstate',e=>{
   if(p!==V.page&&PAGES.some(x=>x[0]===p)){navPop=true;try{go(p)}finally{navPop=false}}
 });
 /* Keep the drawer and dialogs inside the visible area: on phones the keyboard shrinks it, and iOS may scroll it */
+let lastY=0;addEventListener('scroll',()=>{const y=scrollY;if(Math.abs(y-lastY)<10)return;document.body.classList.toggle('fab-off',y>lastY&&y>120);lastY=y},{passive:true});
 function fitVV(){const v=window.visualViewport,s=document.documentElement.style;if(!v)return;s.setProperty('--vvh',v.height+'px');s.setProperty('--vvt',v.offsetTop+'px')}
 if(window.visualViewport){visualViewport.addEventListener('resize',fitVV);visualViewport.addEventListener('scroll',fitVV)}
 fitVV();
