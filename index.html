@@ -843,7 +843,7 @@ const PERIOD_PAGES=new Set(['dash','tx','cats']);
 const MORE_PAGES=new Set(['rec','notes','set']);   // on phones these sit under More
 
 /* ---------- state ---------- */
-const blankS=()=>({vendors:[],settings:{budget:0,catBudgets:{},customCats:[],noteCats:{},accounts:[],selfNames:''},imports:[],months:{},gone:{},su:0});
+const blankS=()=>({vendors:[],settings:{budget:0,catBudgets:{},customCats:[],noteCats:{},accounts:[],selfNames:''},imports:[],months:{},gone:{},su:0,ss:{}});
 function normS(x){
   x=x||{};const s=x.settings||{};
   return{vendors:Array.isArray(x.vendors)?x.vendors.filter(v=>v&&v.id).map(v=>({id:v.id,name:String(v.name||''),cat:v.cat||'',keys:[...(v.keys||[])],...(v.u?{u:v.u}:{})})):[],
@@ -851,7 +851,7 @@ function normS(x){
       accounts:Array.isArray(s.accounts)?s.accounts.filter(a=>a&&a.id).map(a=>({id:String(a.id),name:String(a.name||'Account'),bal:+a.bal||0,balD:String(a.balD||'')})):[],selfNames:String(s.selfNames||'')},
     imports:Array.isArray(x.imports)?x.imports:[],
     months:x.months&&typeof x.months==='object'?x.months:{},
-    gone:x.gone&&typeof x.gone==='object'?x.gone:{},su:+x.su||0};
+    gone:x.gone&&typeof x.gone==='object'?x.gone:{},su:+x.su||0,ss:x.ss&&typeof x.ss==='object'?{...x.ss}:{}};
 }
 let S=blankS();
 /* Firebase sync (only when firebase-config.js is filled in): see initFirebase */
